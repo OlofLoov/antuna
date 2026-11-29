@@ -1,6 +1,5 @@
 import AntennaCore
 import Foundation
-import Security
 import SwiftData
 import Testing
 
@@ -12,11 +11,13 @@ import Testing
 @MainActor
 @Suite struct StalkerSourceTests {
     let container: ModelContainer
-    let store = CredentialStore(service: "se.codecrave.antenna.tests.\(UUID().uuidString)")
+    let keychain = GroupedKeychain.app()
+    let store: CredentialStore
     let held = HeldCredentialStore()
     let clients = StalkerClients(session: StubURLProtocol.session())
 
     init() throws {
+        store = CredentialStore(service: "test", sharedGroup: CredentialStoreTests.shared, keychain: keychain)
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: Schema(AntennaSchema.models), configurations: configuration)
     }
@@ -96,12 +97,8 @@ import Testing
         #expect(clients.client(for: source, credential: loaded)?.credentials.login == "alice")
 
         let old = UUID().uuidString
-        let add: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: store.service, kSecAttrAccount as String: old,
-            kSecAttrSynchronizable as String: true, kSecValueData as String: Data(#"{"username":"00:1A:79:00:00:02","password":"p"}"#.utf8),
-        ]
-        #expect(SecItemAdd(add as CFDictionary, nil) == errSecSuccess)
-        defer { try? store.delete(for: old) }
+        let saved = Data(#"{"username":"00:1A:79:00:00:02","password":"p"}"#.utf8)
+        try keychain.write(saved, service: store.service, account: old, group: CredentialStoreTests.iPhoneGroup)
         let oldItem = try #require(try store.load(for: old))
         #expect(oldItem == .init(username: "00:1A:79:00:00:02", password: "p"))
         let oldSource = SourceDescriptor(name: "Old", kind: .stalker, url: source.url)

@@ -15,6 +15,13 @@ import Testing
         ShelfTitle(id: "xtream#h#vod#7", kind: .movie, sourceID: source, name: "Salt Road", category: "Drama", containerExtension: "mp4")
     }
 
+    /// The movie's details line. The rating takes the decimal mark of the
+    /// simulator's region, "★ 7,4" on a Mac set to Sweden
+    /// (localization/numbers-use-the-region-s-digits-and-separators).
+    private var movieLine: String {
+        "2024 · 1 h 32 min · \(TitleMetadata.rating(7.4) ?? "")"
+    }
+
     private var descriptor: SourceDescriptor {
         SourceDescriptor(id: source, name: "Cabin", kind: .xtream, url: URL(fileURLWithPath: "/cabin"))
     }
@@ -51,7 +58,7 @@ import Testing
         await model.load()
         #expect(calls.value == 1)
         #expect(model.phase == .loaded)
-        #expect(model.metadata.detailsLine == "2024 · 1 h 32 min · ★ 7.4")
+        #expect(model.metadata.detailsLine == movieLine)
         #expect(model.playable.containerExtension == "mkv", "the info call's extension wins")
     }
 
@@ -77,7 +84,7 @@ import Testing
         #expect(again.phase == .loaded, "the kept answer shows without loading")
         await again.load()
         #expect(calls.value == 1)
-        #expect(again.metadata.detailsLine == "2024 · 1 h 32 min · ★ 7.4")
+        #expect(again.metadata.detailsLine == movieLine)
     }
 
     @Test("movies-and-series-browsing/title-details-are-asked-once-per-title the banner's answer opens the page, Retry asks again")
