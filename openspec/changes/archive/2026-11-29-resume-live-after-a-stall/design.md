@@ -14,6 +14,8 @@ Options:
 - Keep the clock and drop late frames until the stream catches up. A provider at real time never catches up, so this is the bug as it is.
 - Jump the clock forward to the first frame after the stall. The picture skips what came late, and sound and picture have to agree on where to jump.
 
+Only a stall counts: buffering entered from playing, with `starvedSince` set. Buffering while a film's skip opens a new run starts its clock from the run's first frame and plays once that frame is on screen, as loading does, so a skip forward or back never waits for `resumeAhead`. A skip, a move in the buffer and a start again clear `resumeAfter`, and a film never gets one.
+
 `play()` during buffering sets `wantsPlay` and leaves the rate to `tick`. A stream whose bytes end while buffering is handled at once (end, buffer gap or drop) instead of after the 10 second budget.
 
 ### 2. Where a reconnect starts
