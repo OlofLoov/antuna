@@ -23,6 +23,7 @@ extension DemuxEngine {
         let mine = generation
         let playing = state == .playing || state == .buffering
         let origin = start.origin
+        resumeAfter = nil
         release()
         if playing { set(.buffering) }
         var options = request.options

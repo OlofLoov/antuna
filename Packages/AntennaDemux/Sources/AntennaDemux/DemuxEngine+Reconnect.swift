@@ -1,4 +1,5 @@
 import AntennaCore
+import CoreMedia
 import Foundation
 
 extension DemuxEngine {
@@ -20,6 +21,7 @@ extension DemuxEngine {
             return
         }
         log("demux reconnect \(next.attempt)/\(budget.maxAttempts) \(redacted(request.url)) \(failure)")
+        if let shown = shownStreamTime() { resumeAfter = isLive ? shown : nil }
         generation += 1
         let mine = generation
         release()
@@ -38,12 +40,27 @@ extension DemuxEngine {
     func reopen(generation mine: Int) async {
         guard generation == mine, let request else { return }
         do {
-            try await open(request.url, options: request.options, generation: mine)
+            try await open(request.url, options: request.options, resumeAfter: isLive ? resumeAfter : nil, generation: mine)
         } catch let failure as PlaybackFailure {
             guard generation == mine else { return }
+            // A provider with nothing past the moment shown, as one that
+            // starts a short loop over on each connection: the next attempt
+            // plays what it sends.
+            if current?.run.marks.sentOnlyShown == true { resumeAfter = nil }
             dropped(failure)
         } catch {
             return
         }
+    }
+
+    /// The moment on screen in the stream's own times: the clock, or the
+    /// last picture queued when the clock ran past it. Nil before a start.
+    func shownStreamTime() -> CMTime? {
+        guard let current, current.start != nil else { return nil }
+        let video = current.videoFeed.lastEnqueued
+        let last = video.isValid ? video : current.audioFeed.lastEnqueued
+        let clock = synchronizer.currentTime()
+        guard last.isNumeric, clock.isNumeric else { return nil }
+        return CMTimeSubtract(min(clock, last), current.run.marks.shift)
     }
 }

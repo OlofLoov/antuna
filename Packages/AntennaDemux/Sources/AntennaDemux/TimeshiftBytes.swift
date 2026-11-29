@@ -140,7 +140,7 @@ final class TimeshiftRecorder: @unchecked Sendable {
         defer { scratch.deallocate() }
         while !isCancelled {
             let count = bytes.read(into: scratch, count: size)
-            guard count > 0 else { break }
+            guard count > 0, !isCancelled else { break }
             let runs = scanner.scan(Data(bytes: scratch, count: count))
             buffer.record(runs, pat: scanner.pat, pmt: scanner.pmt)
             if !answered {

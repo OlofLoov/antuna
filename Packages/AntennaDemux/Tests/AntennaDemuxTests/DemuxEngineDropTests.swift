@@ -40,7 +40,9 @@ import Testing
     @Test("playback-engine/a-dropped-channel-reconnects a live channel that drops reconnects with numbered attempts")
     func dropReconnects() async throws {
         let harness = try await DropHarness()
-        await harness.server.script("/channel.ts", .serve)
+        // Two seconds of the channel, then the connection closes. The
+        // reconnect sends it from the start and plays on after what was shown.
+        await harness.server.script("/channel.ts", .pacedCut(bytesPerSecond: 200_000, afterBytes: 70_000))
         let states = Recorded(await harness.engine.states())
         try await harness.engine.load(harness.url("channel.ts"))
         await harness.engine.play()

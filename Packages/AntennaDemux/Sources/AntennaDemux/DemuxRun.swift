@@ -53,6 +53,11 @@ final class DemuxRun: @unchecked Sendable {
     private var knownOrigin: CMTime?
     /// The zero point `startAt` was counted from, once the skip is made.
     private var seekedOrigin: CMTime?
+    /// The last moment a live run before this one showed, in the stream's
+    /// own times; what comes up to it is dropped.
+    private var resumeAfter: CMTime?
+    /// What the run tells the engine for the next reconnect.
+    let marks = ResumeMarks()
 
     /// How much of each sound stream is kept for a switch.
     static let soundRing = CMTime(value: 10, timescale: 1)
@@ -124,18 +129,21 @@ final class DemuxRun: @unchecked Sendable {
     /// stream that started stops, with nil when the bytes ran out normally.
     /// `rateFound` is called once when the frame rate becomes known after
     /// the start: the start came before enough frames to tell. `options`
-    /// chooses the sound and subtitles it starts with.
+    /// chooses the sound and subtitles it starts with. A live run with
+    /// `resumeAfter` starts after that time, as `ShownSkip` describes.
     func start(
         ready: @escaping @Sendable (Result<DemuxStart, any Error>) -> Void,
         rateFound: @escaping @Sendable (Double) -> Void = { _ in },
         waitsForSound: Bool = true,
         startAt: CMTime? = nil,
         origin: CMTime? = nil,
+        resumeAfter: CMTime? = nil,
         options: PlaybackOptions = PlaybackOptions(),
         ended: @escaping @Sendable (PlaybackFailure?) -> Void
     ) {
         self.rateFound = rateFound
         self.startAt = startAt
+        self.resumeAfter = resumeAfter
         knownOrigin = origin
         self.waitsForSound = waitsForSound
         self.options = options
@@ -194,6 +202,7 @@ final class DemuxRun: @unchecked Sendable {
         var state = PumpState(rateKnown: prepared.video?.stream.frameRate != nil)
         if prepared.demuxer.duration == nil {
             state.timeline = LiveTimeline(wrap: prepared.demuxer.format == "mpegts" ? LiveTimeline.mpegTSWrap : nil)
+            state.skip = resumeAfter.map(ShownSkip.init)
         }
         let announced = pump(&prepared, &state, ready: ready)
         guard !isCancelled else { return }
@@ -205,7 +214,11 @@ final class DemuxRun: @unchecked Sendable {
             // ring until the engine lets the run go.
             if failure == nil { serveSoundRequests(prepared, &state) }
         } else {
-            ready(.failure(state.undecodable ?? bytes.failureReason ?? PlaybackFailure.unreadable))
+            // Bytes that ended with nothing past what was shown before a
+            // reconnect sent nothing new, which is worth another try.
+            if state.skip != nil { marks.sentOnlyShown = true }
+            let nothingNew = state.skip != nil ? PlaybackFailure.stoppedSendingData : .unreadable
+            ready(.failure(state.undecodable ?? bytes.failureReason ?? nothingNew))
         }
     }
 
@@ -286,6 +299,7 @@ final class DemuxRun: @unchecked Sendable {
     ) -> Bool {
         guard let read = prepared.demuxer.nextPacket() else { return false }
         if prepared.demuxer.streams.count != state.streamCount { addStreams(&prepared, &state) }
+        if skipsShown(read, prepared, &state) { return true }
         let packet = place(read, prepared, &state)
         if let request = takeSoundRequest() {
             guard switchSound(to: request, prepared, &state) else { return false }

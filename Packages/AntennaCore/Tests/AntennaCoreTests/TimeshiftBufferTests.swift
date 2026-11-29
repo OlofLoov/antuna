@@ -178,6 +178,26 @@ import Testing
         #expect(after.drain(limit: 100_000).0 == TSPackets.group(tag: 3))
     }
 
+    @Test("playback-engine/a-reconnect-never-goes-back: recording that finished goes on after a gap, and live reads the new bytes")
+    func resumeAfterFinish() throws {
+        let clock = TestClock()
+        let buffer = Self.buffer(clock)
+        var scanner = TSStartPoints()
+        Self.feed(buffer, &scanner, TSPackets.group(tag: 1))
+        buffer.finish()
+        Self.feed(buffer, &scanner, TSPackets.group(tag: 2))
+        #expect(buffer.window?.gaps.isEmpty == true)
+        clock.advance(10)
+        buffer.resume()
+        #expect(buffer.isRecording)
+        var next = TSStartPoints()
+        Self.feed(buffer, &next, TSPackets.group(tag: 3))
+        #expect(buffer.window?.gaps.count == 1)
+        let live = try #require(buffer.reader(at: nil))
+        buffer.finish()
+        #expect(live.drain(limit: 100_000).0 == TSPackets.group(tag: 3))
+    }
+
     // MARK: Blocking reads
 
     @Test("timeshift-catch-up-and-start-over/pause-live-tv-and-pick-up-where-you-left-off: a reader at live waits for new bytes")

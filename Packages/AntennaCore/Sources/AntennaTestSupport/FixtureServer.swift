@@ -36,6 +36,12 @@ public actor FixtureServer {
         /// The file at about this many bytes a second, as a live channel
         /// sends it, then nothing more while the connection stays open.
         case paced(bytesPerSecond: Int)
+        /// As `paced`, with nothing sent for `pause` once `afterBytes` are
+        /// out: a provider that stops for a moment and goes on. This and the
+        /// next one answer as a live channel, with no length and no byte ranges.
+        case pacedWithPause(bytesPerSecond: Int, afterBytes: Int, pause: Duration)
+        /// As `paced`, closing the connection once `afterBytes` are out.
+        case pacedCut(bytesPerSecond: Int, afterBytes: Int)
         /// `length` bytes made as they are sent, `generatedByte(at:)` each,
         /// honoring a byte range, as fast as the client takes them: a film
         /// gigabytes long that is never held in memory.
@@ -244,7 +250,7 @@ public actor FixtureServer {
             try await sendGenerated(length: length, for: request, on: connection)
             connection.cancel()
             return
-        case .serve, .ignoreRanges, .quietRanges, .stall, .cut, .paced:
+        case .serve, .ignoreRanges, .quietRanges, .stall, .cut, .paced, .pacedWithPause, .pacedCut:
             break
         }
         guard let file = content(for: request.path) else {
@@ -254,6 +260,7 @@ public actor FixtureServer {
             return
         }
         let type = Self.contentType(for: request.path)
+        if behavior.isLiveChannel { return try await sendLiveChannel(file, type: type, behavior: behavior, on: connection) }
         var status = 200
         var slice = file
         var extra: [String] = []
@@ -285,23 +292,12 @@ public actor FixtureServer {
             try await Self.send(connection, head: header, body: slice.prefix(bytes))
             connection.cancel()
         case .paced(let rate):
-            try await Self.send(connection, head: header, body: Data())
-            let step = max(188, rate / 10)
-            var offset = 0
-            while offset < slice.count {
-                let end = min(slice.count, offset + step)
-                try await Self.send(connection, head: "", body: slice.subdata(in: offset..<end))
-                offset = end
-                try await Task.sleep(for: .milliseconds(100))
-            }
-            while try await Self.receive(connection) != nil {}
-            connection.cancel()
+            try await sendPaced(slice, rate: rate, head: header, on: connection)
         default:
             try await Self.send(connection, head: header, body: request.method == "HEAD" ? Data() : slice)
             connection.cancel()
         }
     }
-
 }
 
 extension FixtureServer {

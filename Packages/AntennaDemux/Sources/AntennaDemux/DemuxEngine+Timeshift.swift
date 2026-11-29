@@ -43,9 +43,16 @@ extension DemuxEngine {
             publishTimeshift()
             return SeekableSource(bytes, url: url, session: self.session)
         }
-        if session.hasRecorded { buffer.markGap() }
+        // The old recorder stops before the gap, so none of its bytes
+        // land after it.
         session.reconnect?.cancel()
         session.recorder?.cancel()
+        session.recorder = nil
+        if !buffer.isRecording {
+            buffer.resume()
+        } else if session.hasRecorded {
+            buffer.markGap()
+        }
         let recorder = TimeshiftRecorder(bytes: bytes, buffer: buffer)
         session.recorder = recorder
         let check = await withTaskCancellationHandler {
@@ -128,22 +135,32 @@ extension DemuxEngine {
     }
 
     public func seekToLive() async {
+        await seekToLive(after: nil)
+    }
+
+    /// To live, starting after `shown` when the newest part of the buffer
+    /// sends again what was on screen.
+    private func seekToLive(after shown: CMTime?) async {
         guard let reader = timeshift?.recordingBuffer?.reader(at: nil) else { return }
-        try? await restart(on: reader)
+        try? await restart(on: reader, resumeAfter: shown)
     }
 
     /// Starts a new run on `reader`, keeping play or pause and the connection.
-    private func restart(on reader: TimeshiftReader) async throws {
+    private func restart(on reader: TimeshiftReader, resumeAfter: CMTime? = nil) async throws {
         guard let request else { return reader.cancel() }
         let playing = wantsPlay || state == .playing || state == .buffering
         generation += 1
         let mine = generation
+        // A move in the buffer sets a new place; an earlier drop's moment no longer counts.
+        self.resumeAfter = nil
         release()
         wantsPlay = playing
         set(.loading)
         timeshift?.playhead = reader.start
         do {
-            try await startRun(timeshiftBytes(reader), url: request.url, options: request.options, origin: nil, generation: mine)
+            try await startRun(
+                timeshiftBytes(reader), url: request.url, options: request.options, origin: nil, resumeAfter: resumeAfter,
+                generation: mine)
         } catch let failure as PlaybackFailure {
             guard generation == mine else { return }
             close()
@@ -160,16 +177,18 @@ extension DemuxEngine {
     // MARK: Ends, gaps and failures
 
     /// The run on the buffer stopped reading and its last frame played:
-    /// at a gap it jumps to live, and when its chunk was dropped it goes on
-    /// from the earliest point. False when the drop is not the buffer's, so
-    /// the engine treats it as a lost stream.
+    /// at a gap it jumps to live, never to a moment already on screen, and
+    /// when its chunk was dropped it goes on from the earliest point. False
+    /// when the drop is not the buffer's, so the engine treats it as a lost
+    /// stream (playback-engine/a-reconnect-never-goes-back).
     func timeshiftRunEnded() -> Bool {
         guard let session = timeshift, session.recordingBuffer != nil, let stop = session.reader?.stopped else { return false }
         switch stop {
         case .gap:
             let wasBehind = !currentStatus.isAtLive(tolerance: session.request.limits.liveEdgeTolerance)
+            let shown = shownStreamTime()
             Task {
-                await seekToLive()
+                await seekToLive(after: shown)
                 if wasBehind { say(.skippedToLive) }
             }
             return true

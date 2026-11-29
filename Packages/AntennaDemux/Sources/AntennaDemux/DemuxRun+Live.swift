@@ -27,7 +27,27 @@ extension DemuxRun {
         let watched = isVideo || prepared.sounds[packet.streamIndex] != nil
         guard let placed = state.timeline?.place(packet, watched: watched) else { return packet }
         if placed.jumped, isVideo { waitForKeyframe("timestamps jumped", &state) }
+        if isVideo || (prepared.video == nil && watched), packet.presentationTime.isNumeric {
+            let moved = CMTimeSubtract(placed.packet.presentationTime, packet.presentationTime)
+            if moved != state.shift {
+                state.shift = moved
+                marks.shift = moved
+            }
+        }
         return placed.packet
+    }
+
+    /// Whether `packet` is one the run before this showed, to drop
+    /// (playback-engine/a-reconnect-never-goes-back).
+    func skipsShown(_ packet: DemuxedPacket, _ prepared: Prepared, _ state: inout PumpState) -> Bool {
+        guard var skip = state.skip else { return false }
+        let isVideo = packet.streamIndex == prepared.video?.stream.index
+        let isSound = prepared.sounds[packet.streamIndex] != nil
+        let time = packet.presentationTime.isNumeric ? packet.presentationTime : packet.decodeTime
+        let ends = isVideo ? packet.isKeyframe : isSound && prepared.video == nil
+        let drops = skip.drops(time: time, watched: isVideo || isSound, ends: ends)
+        state.skip = skip.isOver ? nil : skip
+        return drops
     }
 
     /// Takes in streams FFmpeg found after the start: a sound stream gets a
