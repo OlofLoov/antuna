@@ -104,6 +104,9 @@ public final class DemuxEngine: PlaybackEngine {
     var reopensOnPlay = false
     var isLive = true
     var budget = ReconnectBudget()
+    /// The last moment a live stream showed before it dropped, in the
+    /// stream's own times, kept over the reconnect attempts.
+    var resumeAfter: CMTime?
     /// A busy server and server errors fail at once instead of being tried
     /// again, while another multi-view tile plays from the same source.
     public var refusalsAreFinal = false {
@@ -123,6 +126,8 @@ public final class DemuxEngine: PlaybackEngine {
 
     /// Frames waiting ahead of the video renderer.
     static let videoLimit = 120
+    /// How much must be queued past the clock for buffering to end.
+    static let resumeAhead = CMTime(value: 1, timescale: 1)
     /// Sound buffers waiting ahead of the audio renderer.
     static let audioLimit = 240
     /// Bytes a stream opened ahead keeps: enough for a keyframe at
@@ -188,6 +193,7 @@ public final class DemuxEngine: PlaybackEngine {
         wantsPlay = false
         hasPlayed = false
         reopensOnPlay = false
+        resumeAfter = nil
         budget = ReconnectBudget(refusalsAreFinal: refusalsAreFinal)
         keepOrRetireTimeshift(for: url, options: options)
         set(.loading)
@@ -216,7 +222,9 @@ public final class DemuxEngine: PlaybackEngine {
     /// ahead for `url`, and starts a run, returning once its first frame is
     /// queued. Throws `CancellationError` when a newer load, stop or pause
     /// replaced it.
-    func open(_ url: URL, options: PlaybackOptions, origin: CMTime? = nil, generation mine: Int) async throws {
+    func open(
+        _ url: URL, options: PlaybackOptions, origin: CMTime? = nil, resumeAfter: CMTime? = nil, generation mine: Int
+    ) async throws {
         let session = self.session
         let sleep = self.sleep
         if let reader = filmReader(for: url, options: options) {
@@ -247,11 +255,15 @@ public final class DemuxEngine: PlaybackEngine {
             throw CancellationError()
         }
         let source = try await timeshiftSource(bytes, url: url, options: options, generation: mine)
-        try await startRun(source, url: url, options: options, origin: origin, generation: mine)
+        try await startRun(source, url: url, options: options, origin: origin, resumeAfter: resumeAfter, generation: mine)
     }
 
     /// Starts a run on `source` and returns once its first frame is queued.
-    func startRun(_ source: any DemuxBytes, url: URL, options: PlaybackOptions, origin: CMTime?, generation mine: Int) async throws {
+    /// A live run with `resumeAfter` starts after that moment.
+    func startRun(
+        _ source: any DemuxBytes, url: URL, options: PlaybackOptions, origin: CMTime?, resumeAfter: CMTime? = nil,
+        generation mine: Int
+    ) async throws {
         let videoFeed = SampleFeed(renderer: videoLayer.sampleBufferRenderer, label: "video", limit: Self.videoLimit)
         let audioFeed = SampleFeed(renderer: audioRenderer, label: "audio", limit: Self.audioLimit)
         let run = DemuxRun(bytes: source, videoFeed: videoFeed, audioFeed: audioFeed)
@@ -276,6 +288,7 @@ public final class DemuxEngine: PlaybackEngine {
                     waitsForSound: !isScanning,
                     startAt: startAt,
                     origin: origin,
+                    resumeAfter: resumeAfter,
                     options: options,
                     ended: { [weak self] failure in
                         Task { @MainActor in self?.bytesEnded(failure, generation: mine) }
@@ -334,78 +347,6 @@ public final class DemuxEngine: PlaybackEngine {
         cuesCast.send([])
     }
 
-    // MARK: Play and pause
-
-    public func play() async {
-        switch state {
-        case .paused where reopensOnPlay:
-            await startAgain()
-        case .ended:
-            await startAgain(fromStart: true)
-        case .paused:
-            guard current?.start != nil else { return }
-            wantsPlay = true
-            synchronizer.rate = 1
-            set(.playing)
-        case .loading, .buffering:
-            guard current?.start != nil else { return }
-            wantsPlay = true
-            synchronizer.rate = 1
-        case .idle, .playing, .reconnecting, .failed:
-            return
-        }
-    }
-
-    public func pause() async {
-        switch state {
-        case .loading, .reconnecting:
-            // Stops the attempts; play starts the stream again.
-            generation += 1
-            wantsPlay = false
-            release()
-            reopensOnPlay = true
-            set(.paused)
-        case .playing, .buffering:
-            wantsPlay = false
-            synchronizer.rate = 0
-            publishPosition()
-            if !isTimeshifting, isLive || current?.start?.canSeek == false {
-                // Live TV lets the provider's connections go; play opens
-                // what is on air then. A film that cannot skip starts again.
-                generation += 1
-                openAhead([])
-                release()
-                reopensOnPlay = true
-            }
-            set(.paused)
-        case .idle, .paused, .ended, .failed:
-            return
-        }
-    }
-
-    /// Opens the last address again and plays it, as after pausing live TV
-    /// or a load or reconnect.
-    func startAgain(fromStart: Bool = false) async {
-        guard let request else { return }
-        generation += 1
-        let mine = generation
-        reopensOnPlay = false
-        wantsPlay = true
-        budget = ReconnectBudget(refusalsAreFinal: refusalsAreFinal)
-        set(.loading)
-        do {
-            var options = request.options
-            if fromStart { options.startPosition = nil }
-            try await open(request.url, options: options, generation: mine)
-        } catch let failure as PlaybackFailure {
-            guard generation == mine else { return }
-            close()
-            set(.failed(failure))
-        } catch {
-            return
-        }
-    }
-
     // MARK: Streams
 
     public func states() async -> AsyncStream<PlaybackState> { stateCast.stream() }
@@ -431,64 +372,13 @@ extension DemuxEngine {
     }
 
     /// Four times a second while a stream is open.
-    private func startTicker() {
+    func startTicker() {
         ticker?.cancel()
         ticker = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
                 try? await Task.sleep(for: .milliseconds(250))
             }
-        }
-    }
-
-    /// Marks playing once the first frame's time is reached, reports the
-    /// position, waits out a short stall as buffering, and handles the end:
-    /// a film ends once its last frame has played, and a live stream whose
-    /// data stopped counts as dropped.
-    private func tick() {
-        publishTimeshift()
-        guard current?.start != nil else { return }
-        checkSound()
-        checkPicture()
-        guard var current, let start = current.start else { return }
-        watchClock(synchronizer.currentTime())
-        let now = synchronizer.currentTime()
-        publishCues(at: now)
-        let last = current.videoFeed.lastEnqueued.isValid ? current.videoFeed.lastEnqueued : current.audioFeed.lastEnqueued
-        let starved = last.isValid && now >= last
-        switch state {
-        case .loading, .reconnecting, .buffering:
-            // The clock moved past the first frame: it is on screen and
-            // time runs, which a stalled audio output would not let happen.
-            if wantsPlay, synchronizer.rate > 0, now > start.startTime, !starved {
-                current.starvedSince = nil
-                self.current = current
-                hasPlayed = true
-                budget.playing(at: .now)
-                set(.playing)
-            }
-        case .playing:
-            publishPosition()
-            applyPictureChanges(at: now)
-            guard starved else { break }
-            if current.bytesEnded != nil, timeshiftRunEnded() { return }
-            if let ending = current.bytesEnded {
-                if !isLive, ending == nil {
-                    synchronizer.rate = 0
-                    set(.ended)
-                } else {
-                    dropped(ending ?? .stoppedSendingData)
-                }
-                return
-            }
-            current.starvedSince = .now
-            self.current = current
-            set(.buffering)
-        default:
-            break
-        }
-        if state == .buffering, let since = current.starvedSince, ContinuousClock.now - since >= RetryPolicy.stallBudget {
-            dropped(current.bytesEnded.flatMap { $0 } ?? .stoppedSendingData)
         }
     }
 }

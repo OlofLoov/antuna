@@ -58,6 +58,26 @@ import Testing
         await harness.stop()
     }
 
+    @Test("playback-engine/films-start-where-you-left-off-skip-and-end a skip forward and back each play on, with the clock running")
+    func skipForwardAndBack() async throws {
+        let harness = try await FilmHarness()
+        let states = Recorded(await harness.engine.states())
+        try await harness.engine.load(harness.url("channel.mkv"))
+        await harness.engine.play()
+        #expect(await eventually { harness.engine.state == .playing })
+        for target in [Duration.seconds(4), .seconds(1)] {
+            try await harness.engine.seek(to: target)
+            // Buffering for a skip is not a stall: it plays once the first frame shows.
+            #expect(await eventually(timeout: .seconds(5)) { harness.engine.state == .playing }, "skip to \(target)")
+            let clock = harness.engine.synchronizer.currentTime()
+            #expect(await eventually(timeout: .seconds(2)) { harness.engine.synchronizer.currentTime() > clock })
+        }
+        #expect(!states.values.contains { if case .reconnecting = $0 { true } else { false } })
+        #expect(harness.engine.resumeAfter == nil)
+        states.cancel()
+        await harness.stop()
+    }
+
     /// Skips to 4s and expects the first position after it near 4s: the
     /// keyframe at or before it, counted from the film's start.
     private func expectSkipLands(_ harness: FilmHarness, _ position: Recorded<PlaybackPosition>) async throws {

@@ -139,6 +139,17 @@ public final class TimeshiftBuffer: @unchecked Sendable {
         }
     }
 
+    /// The stream came back after `finish()`: recording goes on after a
+    /// gap, so a reader at live gets the new bytes and not the last part
+    /// recorded before. Does nothing after a failed write.
+    public func resume() {
+        condition.withLock {
+            guard !failed else { return }
+            finished = false
+            index.markGap()
+        }
+    }
+
     private func send(_ event: TimeshiftEvent) {
         let handler = condition.withLock { self.handler }
         handler?(event)

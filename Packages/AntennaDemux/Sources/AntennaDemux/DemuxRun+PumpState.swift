@@ -32,6 +32,10 @@ extension DemuxRun {
         var picture: (size: CMVideoDimensions, range: PresentationInfo.DynamicRange)?
         /// Keeps a live stream's times running on across jumps; nil for films.
         var timeline: LiveTimeline?
+        /// Drops what a reconnected live stream sends again; nil once done.
+        var skip: ShownSkip?
+        /// The shift last told to the engine; see `DemuxRun.shift`.
+        var shift = CMTime.zero
         /// The container streams the run knows of.
         var streamCount = 0
         /// The codec of each text or DVB subtitle stream, by container stream index.
