@@ -13,16 +13,20 @@ import Testing
 @testable import Antenna
 
 /// The source-management capability. Records live in an in-memory container with CloudKit off.
-/// Credentials go to the simulator Keychain under a service of their own per
-/// test, except source-management/xtream-credentials-go-to-the-keychain-only, which checks the production service and removes its item.
+/// Credentials go through `CredentialStore` to a Keychain in memory, so the
+/// suite passes in an unsigned build. source-management/xtream-credentials-go-to-the-keychain-only
+/// checks the device Keychain under the production service and removes its item; it runs
+/// only where the build may open the Keychain.
 @MainActor
 @Suite struct SourceManagementTests {
     let container: ModelContainer
-    let store = CredentialStore(service: "se.codecrave.antenna.tests.\(UUID().uuidString)")
+    let keychain = GroupedKeychain.app()
+    let store: CredentialStore
     /// For tests that need a credential to exist but assert nothing about the Keychain.
     let held = HeldCredentialStore()
 
     init() throws {
+        store = CredentialStore(service: "test", sharedGroup: CredentialStoreTests.shared, keychain: keychain)
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: Schema(AntennaSchema.models), configurations: configuration)
     }
@@ -108,7 +112,9 @@ import Testing
         #expect(saved.name == "example.com")
     }
 
-    @Test("source-management/xtream-credentials-go-to-the-keychain-only Xtream credentials go to the Keychain only")
+    @Test(
+        "source-management/xtream-credentials-go-to-the-keychain-only Xtream credentials go to the Keychain only",
+        .enabled(if: DeviceKeychain.opens, "an unsigned build has no Keychain entitlement"))
     func xtreamCredentialsInKeychain() throws {
         let username = "ac4-user-\(UUID().uuidString)"
         let password = "ac4-pass-\(UUID().uuidString)"
@@ -262,15 +268,7 @@ import Testing
         #expect(readFails.error == FailingCredentialStore.Failure.keychain.localizedDescription)
 
         let garbled = try #require(try records().first?.credentialKey)
-        let add: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: store.service,
-            kSecAttrAccount as String: garbled,
-            kSecAttrSynchronizable as String: true,
-            kSecValueData as String: Data("not json".utf8),
-        ]
-        #expect(SecItemAdd(add as CFDictionary, nil) == errSecSuccess)
-        defer { try? store.delete(for: garbled) }
+        try keychain.write(Data("not json".utf8), service: store.service, account: garbled, group: CredentialStoreTests.shared)
 
         let undecodable = try await load(credentials: store)
         #expect(undecodable.channels.count == 2)

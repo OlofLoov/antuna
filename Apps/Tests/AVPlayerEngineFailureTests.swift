@@ -69,7 +69,10 @@ final class LogLines: Sendable {
 
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(2))) struct AVPlayerEnginePrivacyTests {
-    static let secrets = ["alice7", "s3cr3t", "4711", "abc123"]
+    /// Each secret has a letter in it. The scan below reads every cache
+    /// file, and a channel cache full of hashed numeric keys holds any
+    /// short run of digits by chance.
+    static let secrets = ["alice7", "s3cr3t", "st4711", "abc123"]
 
     @Test("playback-engine/passwords-never-leak a failing, refused, playing and stalling stream leaves its login nowhere")
     func nothingLeaks() async throws {
@@ -83,7 +86,7 @@ final class LogLines: Sendable {
         let engine = AVPlayerEngine(
             sleep: { _ in try await Task.sleep(for: .milliseconds(50)) }, readyTimeout: .seconds(60), log: { lines.add($0) })
         let harness = PlayerHarnessPlaylist(server: server, base: base)
-        let path = "/live/alice7/s3cr3t/4711.m3u8"
+        let path = "/live/alice7/s3cr3t/st4711.m3u8"
         let url = try #require(URL(string: "\(base.absoluteString.dropLast())\(path)?token=abc123"))
         await server.setCookie("session=abc123")
         await server.script(path, .status(404), .status(401))

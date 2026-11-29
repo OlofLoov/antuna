@@ -87,7 +87,9 @@ import Testing
         #expect(unentitled.groups(of: "a") == [Self.iPhoneGroup])
     }
 
-    @Test("source-management/logins-are-shared-between-the-apps: the device Keychain round trip with the app's group")
+    @Test(
+        "source-management/logins-are-shared-between-the-apps: the device Keychain round trip with the app's group",
+        .enabled(if: DeviceKeychain.opens, "an unsigned build has no Keychain entitlement"))
     func systemKeychainRoundTrip() throws {
         let store = CredentialStore(service: "se.codecrave.antenna.tests.\(UUID().uuidString)")
         defer { try? store.delete(for: "a") }
@@ -95,6 +97,29 @@ import Testing
         #expect(try store.load(for: "a") == login)
         try store.delete(for: "a")
         #expect(try store.load(for: "a") == nil)
+    }
+}
+
+/// Whether this test build may open the device Keychain. A build made with
+/// `CODE_SIGNING_ALLOWED=NO` carries no entitlements, and every Keychain call
+/// fails with `errSecMissingEntitlement`; CI signs ad hoc, so it can.
+enum DeviceKeychain {
+    static let opens: Bool = {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "se.codecrave.antenna.tests.probe",
+            kSecAttrAccount as String: UUID().uuidString,
+            kSecAttrSynchronizable as String: true,
+        ]
+        return SecItemCopyMatching(query as CFDictionary, nil) != errSecMissingEntitlement
+    }()
+}
+
+extension GroupedKeychain {
+    /// The groups a signed iPhone app opens: the shared group and its own.
+    static func app() -> GroupedKeychain {
+        GroupedKeychain(
+            defaultGroup: CredentialStoreTests.iPhoneGroup, entitled: [CredentialStoreTests.shared, CredentialStoreTests.iPhoneGroup])
     }
 }
 
