@@ -70,7 +70,7 @@ extension DemuxEngine {
         do {
             var options = request.options
             if fromStart { options.startPosition = nil }
-            try await open(request.url, options: options, generation: mine)
+            try await openAtSavedTime(request.url, options: options, generation: mine)
         } catch let failure as PlaybackFailure {
             guard generation == mine else { return }
             close()

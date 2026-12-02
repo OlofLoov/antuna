@@ -205,7 +205,7 @@ public final class DemuxEngine: PlaybackEngine {
         set(.loading)
         do {
             try StreamAddress.check(url)
-            try await open(url, options: options, generation: mine)
+            try await openAtSavedTime(url, options: options, generation: mine)
             log("demux load \(redacted(url)) ready")
         } catch let failure as PlaybackFailure {
             log("demux load \(redacted(url)) failed: \(failure)")

@@ -217,6 +217,10 @@ final class DemuxRun: @unchecked Sendable {
             // switch or an audio output change in them is served from the
             // ring until the engine lets the run go.
             if failure == nil { serveSoundRequests(prepared, &state) }
+        } else if state.target != nil, state.startTime == nil, state.undecodable == nil, bytes.failureReason == nil {
+            // A film whose pictures all end before its saved time or skip,
+            // though that time is within the length the film reports.
+            ready(.failure(PastTheLastPicture()))
         } else {
             // Bytes that ended with nothing past what was shown before a
             // reconnect sent nothing new, which is worth another try.
