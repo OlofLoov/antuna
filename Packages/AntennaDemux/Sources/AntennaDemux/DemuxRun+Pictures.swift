@@ -43,6 +43,7 @@ extension DemuxRun {
         }
         if !state.sawKeyframe, !packet.isKeyframe { return true }
         if Self.isLeading(packet, &state) { return true }
+        if packet.isKeyframe, state.startTime != nil { state.target = nil }
         state.sawKeyframe = true
         if !state.fieldsDecided {
             state.fieldsDecided = true
@@ -53,11 +54,51 @@ extension DemuxRun {
         for buffer in buffers {
             let shown = (try? state.fields?.buffers(from: buffer)) ?? [buffer]
             for picture in shown {
+                if let target = state.target, Self.ends(picture, by: target) {
+                    guard hide(picture) else { return false }
+                    continue
+                }
                 guard takePicture(picture, &state) else { return false }
             }
         }
         if packet.isKeyframe, state.announced { notePicture(builder, at: packet.presentationTime, &state) }
         return true
+    }
+
+    /// How far past a film's target its first picture shown may be and
+    /// still start the clock at the target: a picture that covers the
+    /// target can come later in decode order than one after it.
+    static let reorderReach = CMTime(value: 1, timescale: 2)
+
+    /// The time a run starts at: the target of a film's saved time or skip
+    /// when the first picture shown, or the first sound, is within
+    /// `reorderReach` of it, the first one's own time otherwise.
+    static func startTime(first: CMTime, target: CMTime?) -> CMTime {
+        guard let target, first.isNumeric, CMTimeSubtract(first, target) <= reorderReach else { return first }
+        return target
+    }
+
+    /// Whether `picture` is over by `target`, so the viewer never sees it.
+    static func ends(_ picture: CMSampleBuffer, by target: CMTime) -> Bool {
+        let time = CMSampleBufferGetPresentationTimeStamp(picture)
+        guard time.isNumeric else { return false }
+        let duration = CMSampleBufferGetDuration(picture)
+        return CMTimeAdd(time, duration.isNumeric ? duration : .zero) <= target
+    }
+
+    /// Queues a compressed picture marked not to be shown, so the renderer
+    /// decodes it for the pictures that refer to it; drops a decoded one.
+    /// Returns false once the feed is closed.
+    func hide(_ picture: CMSampleBuffer) -> Bool {
+        guard CMSampleBufferGetImageBuffer(picture) == nil else { return true }
+        guard let attachments = CMSampleBufferGetSampleAttachmentsArray(picture, createIfNecessary: true),
+            CFArrayGetCount(attachments) > 0
+        else { return true }
+        let first = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
+        CFDictionarySetValue(
+            first, Unmanaged.passUnretained(kCMSampleAttachmentKey_DoNotDisplay).toOpaque(),
+            Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+        return videoFeed.push(picture)
     }
 
     /// False, with `state.undecodable` set, when the builder made a new

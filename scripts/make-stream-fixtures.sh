@@ -183,6 +183,11 @@ ff -i "$out/channel.ts" -c copy "$out/channel.mkv"
 # The same Matroska film with no index (Cues), as a muxer writing to a pipe
 # leaves it; a skip has to read forward to its keyframe.
 "$ffmpeg_bin" -hide_banner -loglevel error -i "$out/channel.mkv" -c copy -f matroska - >"$out/film-no-index.mkv"
+# A 24 second film with keyframes 10 seconds apart, at 0, 10 and 20 seconds,
+# as many IPTV episodes have; a skip lands between them.
+ff -f lavfi -i "$(video 320x180 25 24)" -f lavfi -i "$(tone 440 24)" \
+    -c:v libx264 -preset veryfast -profile:v main -pix_fmt yuv420p -g 250 -keyint_min 250 -sc_threshold 0 -b:v 60k \
+    -c:a aac -b:a 32k -ac 1 "$out/sparse-keyframes.mkv"
 ff -f lavfi -i "$(video 320x180 25 2)" -f lavfi -i "$(tone 440 2)" \
     -c:v mpeg4 -q:v 10 -c:a libmp3lame -b:a 48k "$out/channel.avi"
 

@@ -16,17 +16,40 @@ import Testing
 
     @Test(
         "playback-engine/undecodable-pictures-are-not-shown a film started between open-GOP keyframes shows only whole pictures",
-        arguments: [("open-gop-hevc.mkv", 1.2, 0.96), ("open-gop-hevc.mkv", 2.0, 1.92), ("open-gop-h264.mkv", 1.2, 0.96)])
-    func startsAtAnOpenGOPKeyframe(file: String, at seconds: Double, keyframe: Double) async throws {
+        arguments: [("open-gop-hevc.mkv", 1.2), ("open-gop-hevc.mkv", 2.0), ("open-gop-h264.mkv", 1.2)])
+    func startsAtAnOpenGOPKeyframe(file: String, at seconds: Double) async throws {
         let url = try Self.fixture(file)
         let reference = try await PictureCheck.run(url)
         #expect(reference.pictures.count == 75)
         let started = try await PictureCheck.run(url, startAt: CMTime(seconds: seconds, preferredTimescale: 90000))
         let first = try #require(started.pictures.first)
-        #expect(abs(first.time.seconds - keyframe) < 0.001, "the first picture is the keyframe")
+        #expect(abs(first.time.seconds - seconds) < 0.001, "the first picture shown is the asked time")
+        #expect(started.hidden > 0, "the keyframe before it is decoded, not shown")
         let damaged = PictureCheck.damaged(started, against: reference)
         #expect(damaged.isEmpty, "damaged at \(damaged.map(\.seconds))")
         #expect(started.pictures.count == reference.pictures.filter { $0.time >= first.time }.count)
+    }
+
+    /// A film opened 3 seconds past a keyframe, with keyframes 10 seconds
+    /// apart: the pictures from the keyframe on are decoded but not shown,
+    /// and sound starts at the same time.
+    @Test(
+        "playback-engine/films-start-where-you-left-off-skip-and-end a film opened between keyframes far apart shows the asked time first"
+    )
+    func startsBetweenSparseKeyframes() async throws {
+        let url = try Self.fixture("sparse-keyframes.mkv")
+        let reference = try await PictureCheck.run(url)
+        let started = try await PictureCheck.run(url, startAt: CMTime(seconds: 13, preferredTimescale: 90000))
+        let first = try #require(started.pictures.first)
+        #expect(abs(first.time.seconds - 13) < 0.001)
+        // 10.00 to 12.96 seconds at 25 frames a second.
+        #expect(started.hidden == 75)
+        let damaged = PictureCheck.damaged(started, against: reference)
+        #expect(damaged.isEmpty, "damaged at \(damaged.map(\.seconds))")
+        let sound = try #require(started.sound.first)
+        // The first sound is the buffer that plays at 13 seconds.
+        let soundEnd = CMTimeAdd(sound.time, sound.duration).seconds
+        #expect(sound.time.seconds <= 13 && soundEnd > 13, "sound starts at \(sound.time.seconds)")
     }
 
     @Test("playback-engine/undecodable-pictures-are-not-shown a channel that lost packets goes on from the next keyframe")

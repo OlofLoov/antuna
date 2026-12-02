@@ -78,6 +78,34 @@ import Testing
         await harness.stop()
     }
 
+    /// IPTV episodes often have keyframes 10 seconds or more apart. A skip
+    /// of 10 seconds that landed on the keyframe before its target showed
+    /// the last seconds again, and repeated skips never got further.
+    @Test(
+        "playback-engine/films-start-where-you-left-off-skip-and-end a skip between keyframes far apart lands on the asked time"
+    )
+    func skipBetweenSparseKeyframes() async throws {
+        let harness = try await FilmHarness()
+        let position = Recorded(await harness.engine.position())
+        try await harness.engine.load(harness.url("sparse-keyframes.mkv"))
+        await harness.engine.play()
+        #expect(await eventually { harness.engine.state == .playing })
+        // Keyframes at 0, 10 and 20 seconds: every target lies past the keyframe the skip opens at.
+        for target in [3.0, 13.0, 23.0, 8.0] {
+            let before = position.values.count
+            try await harness.engine.seek(to: .seconds(target))
+            let after = { position.values.dropFirst(before).filter { $0.duration != nil } }
+            #expect(await eventually(timeout: .seconds(20)) { harness.engine.state == .playing }, "skip to \(target)")
+            #expect(await eventually { after().count >= 3 })
+            let landed = after().first?.time.inSeconds ?? 0
+            #expect(abs(landed - target) < 0.1, "skip to \(target) landed at \(landed), log \(harness.lines.values)")
+            let earliest = after().map(\.time.inSeconds).min() ?? 0
+            #expect(earliest > target - 0.1, "skip to \(target) went back to \(earliest)")
+        }
+        position.cancel()
+        await harness.stop()
+    }
+
     /// Skips to 4s and expects the first position after it near 4s: the
     /// keyframe at or before it, counted from the film's start.
     private func expectSkipLands(_ harness: FilmHarness, _ position: Recorded<PlaybackPosition>) async throws {

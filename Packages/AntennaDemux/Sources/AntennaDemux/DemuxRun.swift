@@ -13,7 +13,7 @@ import Foundation
 /// Text subtitles and DVB subtitle pictures of every stream go to `cueFound`.
 final class DemuxRun: @unchecked Sendable {
     private let bytes: any DemuxBytes
-    private let videoFeed: SampleFeed
+    let videoFeed: SampleFeed
     let audioFeed: SampleFeed
     private let lock = NSLock()
     private var cancelled = false
@@ -187,12 +187,15 @@ final class DemuxRun: @unchecked Sendable {
             return
         }
         defer { prepared.demuxer.close() }
-        // A saved time within a film that can skip: start at the keyframe
-        // before it. Otherwise the film starts at the beginning.
+        // A saved time within a film that can skip: read from the keyframe
+        // before it and show from the time itself. Otherwise the film
+        // starts at the beginning.
+        var target: CMTime?
         if let startAt, bytes.canSeek, let length = prepared.demuxer.duration, startAt < length {
             let origin = knownOrigin ?? prepared.demuxer.seekOrigin
             if prepared.demuxer.seek(to: startAt, from: origin) {
                 seekedOrigin = origin
+                target = CMTimeAdd(origin, startAt)
             } else {
                 seekFailed?()
             }
@@ -200,6 +203,7 @@ final class DemuxRun: @unchecked Sendable {
         // A film read ahead to disk sizes what it holds from its bit rate.
         if let duration = prepared.demuxer.duration { (bytes as? FilmReader)?.film.setDuration(duration.seconds) }
         var state = PumpState(rateKnown: prepared.video?.stream.frameRate != nil)
+        state.target = target
         if prepared.demuxer.duration == nil {
             state.timeline = LiveTimeline(wrap: prepared.demuxer.format == "mpegts" ? LiveTimeline.mpegTSWrap : nil)
             state.skip = resumeAfter.map(ShownSkip.init)
@@ -353,7 +357,7 @@ final class DemuxRun: @unchecked Sendable {
     /// false once the feed is closed.
     func takePicture(_ buffer: CMSampleBuffer, _ state: inout PumpState) -> Bool {
         if state.startTime == nil {
-            let first = sampleTime(buffer)
+            let first = Self.startTime(first: sampleTime(buffer), target: state.target)
             state.startTime = first
             state.heldSound.filter { sampleTime($0) >= first }.forEach { audioFeed.push($0) }
             state.heldSound = []
@@ -371,12 +375,15 @@ final class DemuxRun: @unchecked Sendable {
     /// Queues a sound buffer, or holds it back until the first picture.
     /// Returns false once the feed is closed.
     private func takeSound(_ buffer: CMSampleBuffer, _ state: inout PumpState, hasVideo: Bool) -> Bool {
+        // A film's sound can trail its pictures in the file, so sound from
+        // before its target still comes after the first picture shown.
+        if let target = state.target, CMTimeAdd(sampleTime(buffer), CMSampleBufferGetDuration(buffer)) <= target { return true }
         if hasVideo, state.startTime == nil {
             state.heldSound.append(buffer)
             if state.heldSound.count > 200 { state.heldSound.removeFirst() }
             return true
         }
-        if state.startTime == nil { state.startTime = sampleTime(buffer) }
+        if state.startTime == nil { state.startTime = Self.startTime(first: sampleTime(buffer), target: state.target) }
         state.soundQueuedTo = CMTimeAdd(sampleTime(buffer), CMSampleBufferGetDuration(buffer))
         return audioFeed.push(buffer)
     }
@@ -463,24 +470,6 @@ extension DemuxRun {
         guard state.announced, let channels = Self.channels(builder), channels != state.soundChannels else { return }
         state.soundChannels = channels
         soundSwitched?(PresentationInfo.Audio(codec: builder.codecName, channels: channels, isDecodable: true))
-    }
-}
-
-/// Calls a result handler at most once, from any thread.
-private final class Once<Value: Sendable>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var handler: (@Sendable (Value) -> Void)?
-
-    init(_ handler: @escaping @Sendable (Value) -> Void) {
-        self.handler = handler
-    }
-
-    @Sendable func call(_ value: Value) {
-        let handler = lock.withLock {
-            defer { self.handler = nil }
-            return self.handler
-        }
-        handler?(value)
     }
 }
 

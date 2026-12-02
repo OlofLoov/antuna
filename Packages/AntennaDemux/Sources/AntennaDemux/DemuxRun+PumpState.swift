@@ -6,6 +6,10 @@ extension DemuxRun {
     /// What `pump` has seen so far.
     struct PumpState {
         var startTime: CMTime?
+        /// Where a film's saved time or skip lands, in the stream's own
+        /// times. Pictures that end by then are decoded but not shown, and
+        /// sound before it is dropped. Nil from the next keyframe after the start.
+        var target: CMTime?
         var heldSound: [CMSampleBuffer] = []
         var announced = false
         var frameTimes: [Double] = []
