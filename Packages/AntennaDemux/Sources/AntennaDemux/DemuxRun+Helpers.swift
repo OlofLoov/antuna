@@ -69,3 +69,21 @@ extension DemuxRun {
         }
     }
 }
+
+/// Calls a result handler at most once, from any thread.
+final class Once<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handler: (@Sendable (Value) -> Void)?
+
+    init(_ handler: @escaping @Sendable (Value) -> Void) {
+        self.handler = handler
+    }
+
+    @Sendable func call(_ value: Value) {
+        let handler = lock.withLock {
+            defer { self.handler = nil }
+            return self.handler
+        }
+        handler?(value)
+    }
+}
