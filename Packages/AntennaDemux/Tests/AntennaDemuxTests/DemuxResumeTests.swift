@@ -91,7 +91,9 @@ import Testing
         let watch = ShownWatch(harness.engine)
         #expect(await eventually(timeout: .seconds(15)) { states.values.contains { $0.isReconnecting } })
         let shown = try #require(harness.engine.resumeAfter)
-        #expect(await eventually { harness.engine.state == .playing })
+        #expect(
+            await eventually { harness.engine.state == .playing },
+            "shown \(shown.seconds), states \(states.values), log \(harness.lines.values)")
         let start = try #require(harness.engine.current?.start?.startTime)
         #expect(start > shown)
         #expect(watch.wentBack == nil)
@@ -165,11 +167,14 @@ private struct ResumeHarness {
     let engine: DemuxEngine
     let store: TimeshiftStore
     let options: PlaybackOptions
+    let lines: LogLines
 
     init(timeshift limits: TimeshiftLimits? = nil) async throws {
         server = try FixtureServer()
         base = try await server.start()
-        engine = DemuxEngine(sleep: { _ in try await Task.sleep(for: .milliseconds(10)) }, log: { _ in })
+        let lines = LogLines()
+        self.lines = lines
+        engine = DemuxEngine(sleep: { _ in try await Task.sleep(for: .milliseconds(10)) }, log: { lines.add($0) })
         let store = TimeshiftStore(root: FileManager.default.temporaryDirectory.appending(path: "timeshift-\(UUID().uuidString)"))
         self.store = store
         options = PlaybackOptions(timeshift: limits.map { TimeshiftRequest(store: store, limits: $0) })
@@ -190,6 +195,21 @@ private struct ResumeHarness {
         await server.stop()
         try? FileManager.default.removeItem(at: store.root)
     }
+}
+
+/// The engine's log lines, each with the seconds since the harness began.
+private final class LogLines: @unchecked Sendable {
+    private let lock = NSLock()
+    private let began = ContinuousClock.now
+    private var all: [String] = []
+
+    func add(_ line: String) {
+        let gone = ContinuousClock.now - began
+        let seconds = Double(gone.components.seconds) + Double(gone.components.attoseconds) / 1e18
+        lock.withLock { all.append(String(format: "%.2f ", seconds) + line) }
+    }
+
+    var values: [String] { lock.withLock { all } }
 }
 
 extension PlaybackState {
