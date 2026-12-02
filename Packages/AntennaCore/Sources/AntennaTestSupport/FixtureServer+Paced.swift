@@ -27,9 +27,11 @@ extension FixtureServer {
         }
     }
 
-    /// Sends `body` at about `rate` bytes a second, holding back for
-    /// `pause` once its bytes are out, then keeps the connection open, or
-    /// closes it once `cut` bytes are out.
+    /// Sends `body` at `rate` bytes a second, holding back for `pause` once
+    /// its bytes are out, then keeps the connection open, or closes it once
+    /// `cut` bytes are out. Each step waits for the time its bytes are due
+    /// since the first one, so a slow machine that oversleeps catches up
+    /// instead of sending slower than `rate`.
     func sendPaced(
         _ body: Data, rate: Int, pause: (afterBytes: Int, length: Duration)? = nil, cut: Int? = nil, head: String,
         on connection: NWConnection
@@ -39,15 +41,18 @@ extension FixtureServer {
         let length = min(body.count, cut ?? body.count)
         var offset = 0
         var paused = pause == nil
+        var due = ContinuousClock.now
         while offset < length {
             let end = min(length, offset + step)
             try await Self.send(connection, head: "", body: body.subdata(in: offset..<end))
+            due += .seconds(Double(end - offset) / Double(rate))
             offset = end
             if !paused, let pause, offset >= pause.afterBytes {
                 paused = true
                 try await Task.sleep(for: pause.length)
+                due = max(due, ContinuousClock.now)
             }
-            try await Task.sleep(for: .milliseconds(100))
+            try await Task.sleep(until: due, clock: .continuous)
         }
         if cut == nil {
             // Keep reading so a client that hangs up is seen as closed.

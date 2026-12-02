@@ -32,8 +32,23 @@ extension DemuxEngine {
             // A run that starts, after a load, a reconnect or a film's skip,
             // runs its clock from its first frame. The clock moved past that
             // frame: it is on screen and time runs, which a stalled audio
-            // output would not let happen.
-            if wantsPlay, synchronizer.rate > 0, now > start.startTime, !starved {
+            // output would not let happen. A clock that stays past the last
+            // frame queued, as when a reconnect starts at the newest
+            // keyframe of a provider that sends slower than the picture
+            // plays, is a stall from the first frame: the run waits as one
+            // instead of staying in loading or reconnecting while the
+            // clock runs ahead of the pictures.
+            guard wantsPlay, synchronizer.rate > 0, now > start.startTime else { break }
+            if starved {
+                guard let clockSet = current.clockSet, ContinuousClock.now - clockSet >= Self.clockSettles else { break }
+                hasPlayed = true
+                budget.playing(at: .now)
+                if current.bytesEnded != nil, streamEnded(current) { return }
+                current.starvedSince = .now
+                self.current = current
+                synchronizer.setRate(0, time: last)
+                set(.buffering)
+            } else {
                 current.starvedSince = nil
                 self.current = current
                 hasPlayed = true

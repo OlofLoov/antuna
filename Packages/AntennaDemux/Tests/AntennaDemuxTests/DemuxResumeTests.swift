@@ -102,6 +102,26 @@ import Testing
         await harness.stop()
     }
 
+    /// The new connection sends two thirds as fast as the channel plays, so
+    /// the run after the reconnect starts at the newest keyframe with
+    /// nothing queued past it.
+    @Test("playback-engine/a-dropped-channel-reconnects a reconnect onto a provider slower than the picture buffers, then plays")
+    func slowReconnectBuffers() async throws {
+        let harness = try await ResumeHarness(timeshift: .standard(for: .mac))
+        await harness.server.script("/channel.ts", .pacedCut(bytesPerSecond: Self.rate, afterBytes: 120_000))
+        await harness.server.always("/channel.ts", .paced(bytesPerSecond: 22_000))
+        let states = Recorded(await harness.engine.states())
+        try await harness.engine.load(harness.url("channel.ts"), options: harness.options)
+        await harness.engine.play()
+        #expect(await eventually(timeout: .seconds(15)) { states.values.contains { $0.isReconnecting } })
+        let after = { states.values.drop { !$0.isReconnecting } }
+        #expect(
+            await eventually(timeout: .seconds(15)) { after().contains(.buffering) && after().contains(.playing) },
+            "states \(states.values), log \(harness.lines.values)")
+        states.cancel()
+        await harness.stop()
+    }
+
     @Test("playback-engine/a-reconnect-never-goes-back behind live in the buffer, a drop plays on from the buffer and never goes back")
     func bufferedDropBehindLive() async throws {
         var limits = TimeshiftLimits.standard(for: .mac)
