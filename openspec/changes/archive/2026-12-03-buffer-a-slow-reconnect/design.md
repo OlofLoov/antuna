@@ -27,7 +27,11 @@ Options:
 
 ### 2. Pace the test server by the clock
 
-`sendPaced` keeps a due time, adds each step's share of the rate to it, and sleeps until it. A step that ran late shortens the next sleep, so the average rate is the one asked for. A pause moves the due time past the pause. The AntennaDemux, AntennaCore and app tests that use it pass with it.
+`sendPaced` keeps a due time, adds each step's share of the rate to it, and sleeps until it. A step that ran late shortens the next sleep, so the average rate is the one asked for. A pause moves the due time past the pause. The AntennaDemux tests that use it pass with it. The zap benchmark in the app tests asks for its file's own rate and now gets it.
+
+## Result
+
+With both changes, CI runs 46987156336 and 46991122538 each ran the AntennaDemux suite 4 times and `DemuxResumeTests` 12 times. `bufferedReconnectAtLive` passed all 32 times, in about 6 seconds each, against 8 failures in 16 in run 46979439566 before the fix. The one other failure, in a full run of each, was `FilmReadAheadTests.skipsWithinAndOutside`, whose server does not pace.
 
 ## Identifiers
 
