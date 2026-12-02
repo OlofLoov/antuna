@@ -101,7 +101,7 @@ The system SHALL continue live TV from what is on air now after a pause, continu
 - **THEN** nothing happens
 
 ### Requirement: Films start where you left off, skip, and end
-The system SHALL start a film at a saved time within its length, land a skip within a second, finish a film on a skip past the end and fetch nothing more until replay, and SHALL ignore saved times and refuse skips for live TV and films whose server cannot skip. A server that sends part of a film when asked SHALL count as able to skip.
+The system SHALL start a film at a saved time within its length, land a skip within a second of its target however far apart the film's keyframes are, finish a film on a skip past the end and fetch nothing more until replay, and SHALL ignore saved times and refuse skips for live TV and films whose server cannot skip. A server that sends part of a film when asked SHALL count as able to skip.
 
 #### Scenario: Opening at a saved time
 - **GIVEN** a film of known length and a saved time
@@ -113,6 +113,12 @@ The system SHALL start a film at a saved time within its length, land a skip wit
 - **WHEN** the user skips to another time, past the end, or it plays to the end
 - **THEN** a skip lands within a second of the target and a skip past the end finishes the film
 - **AND** a finished film fetches nothing more until play starts it again from the beginning
+
+#### Scenario: Keyframes far apart
+- **GIVEN** a film whose keyframes are 10 seconds or more apart, as many IPTV episodes are
+- **WHEN** the user skips forward or back, once or several times in a row
+- **THEN** the first picture shown, the sound and the position start within a second of the time asked for
+- **AND** a skip forward never shows a picture from before the position it started from
 
 #### Scenario: A server that skips without saying so
 - **GIVEN** a film whose server sends part of the file when asked, but never says it accepts ranges and gives no length unless asked for a part
