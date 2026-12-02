@@ -61,6 +61,8 @@ public final class DemuxEngine: PlaybackEngine {
         var bytesEnded: PlaybackFailure??
         /// When the renderers ran out of buffered media, if they have.
         var starvedSince: ContinuousClock.Instant?
+        /// When the clock was set to the run's first frame.
+        var clockSet: ContinuousClock.Instant?
         /// Subtitle lines of every text stream not yet over.
         var cues: [TimedCue] = []
         /// Picture changes demuxed ahead of the clock.
@@ -128,6 +130,10 @@ public final class DemuxEngine: PlaybackEngine {
     static let videoLimit = 120
     /// How much must be queued past the clock for buffering to end.
     static let resumeAhead = CMTime(value: 1, timescale: 1)
+    /// How long after a run sets its clock the synchronizer may still
+    /// report the time from before, so a clock past the last frame counts
+    /// as a stall only after this.
+    static let clockSettles = Duration.milliseconds(500)
     /// Sound buffers waiting ahead of the audio renderer.
     static let audioLimit = 240
     /// Bytes a stream opened ahead keeps: enough for a keyframe at
@@ -307,6 +313,7 @@ public final class DemuxEngine: PlaybackEngine {
         videoLayer.isHidden = start.video == nil
         restoreAudioClock()
         synchronizer.setRate(wantsPlay ? 1 : 0, time: start.startTime)
+        current?.clockSet = .now
         if !isScanning {
             publishFormat(start)
             matchDisplay(start)
