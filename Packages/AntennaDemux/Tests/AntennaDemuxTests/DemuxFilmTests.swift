@@ -106,6 +106,41 @@ import Testing
         await harness.stop()
     }
 
+    /// The film reports 24.021 s, but its last picture and sound end at
+    /// 24.000 s. A skip to 24.010 s hid every picture and dropped every
+    /// sound after the seek, so nothing started and it failed as unreadable.
+    @Test("playback-engine/films-start-where-you-left-off-skip-and-end a skip past the last picture finishes the film")
+    func skipPastTheLastPicture() async throws {
+        let harness = try await FilmHarness()
+        let position = Recorded(await harness.engine.position())
+        try await harness.engine.load(harness.url("sparse-keyframes.mkv"))
+        await harness.engine.play()
+        #expect(await eventually { harness.engine.state == .playing })
+        try await harness.engine.seek(to: .milliseconds(24010))
+        #expect(harness.engine.state == .ended, "log \(harness.lines.values)")
+        await harness.engine.play()
+        #expect(await eventually { harness.engine.state == .playing })
+        #expect((position.values.last?.time ?? .seconds(99)) < .seconds(1.5))
+        position.cancel()
+        await harness.stop()
+    }
+
+    @Test(
+        "playback-engine/films-start-where-you-left-off-skip-and-end a saved time past the last picture starts at the beginning"
+    )
+    func savedTimePastTheLastPicture() async throws {
+        let harness = try await FilmHarness()
+        let position = Recorded(await harness.engine.position())
+        let options = PlaybackOptions(startPosition: .milliseconds(24010))
+        try await harness.engine.load(harness.url("sparse-keyframes.mkv"), options: options)
+        await harness.engine.play()
+        #expect(await eventually { harness.engine.state == .playing }, "log \(harness.lines.values)")
+        #expect(await eventually { position.values.last.map { $0.duration != nil } == true })
+        #expect((position.values.last?.time ?? .seconds(99)) < .seconds(1.5))
+        position.cancel()
+        await harness.stop()
+    }
+
     /// Skips to 4s and expects the first position after it near 4s: the
     /// keyframe at or before it, counted from the film's start.
     private func expectSkipLands(_ harness: FilmHarness, _ position: Recorded<PlaybackPosition>) async throws {

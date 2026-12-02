@@ -40,7 +40,7 @@ extension DemuxEngine {
     func reopen(generation mine: Int) async {
         guard generation == mine, let request else { return }
         do {
-            try await open(request.url, options: request.options, resumeAfter: isLive ? resumeAfter : nil, generation: mine)
+            try await openAtSavedTime(request.url, options: request.options, resumeAfter: isLive ? resumeAfter : nil, generation: mine)
         } catch let failure as PlaybackFailure {
             guard generation == mine else { return }
             // A provider with nothing past the moment shown, as one that
