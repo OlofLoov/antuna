@@ -314,6 +314,12 @@ The system SHALL reconnect a channel that drops, stalls over 10 seconds or loses
 - **THEN** the picture and sound go on from the frame they stopped at, in step, within a second or two
 - **AND** no reconnect attempt shows and no new connection is made
 
+#### Scenario: A provider slower than the picture after a reconnect
+- **GIVEN** a live channel that dropped and reconnected to a provider sending slower than the channel plays
+- **WHEN** the first picture of the new connection is on screen and nothing more has come in
+- **THEN** the channel shows as buffering, holding that picture, and plays once a second of the stream has come in
+- **AND** a drop while it buffers reconnects with the next numbered attempt
+
 #### Scenario: Leaving the app during a reconnect
 - **GIVEN** a channel is reconnecting
 - **WHEN** the user leaves the app

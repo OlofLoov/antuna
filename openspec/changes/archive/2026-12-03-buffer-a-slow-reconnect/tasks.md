@@ -8,6 +8,6 @@
 
 ## 2. Verify
 
-- [ ] 2.1 Each requirement has a test citing `<capability>/<requirement-slug>`
-- [ ] 2.2 `/opsx:verify` passes
-- [ ] 2.3 The AntennaDemux suite passes in a CI loop
+- [x] 2.1 Each requirement has a test citing `<capability>/<requirement-slug>`
+- [x] 2.2 `/opsx:verify` passes
+- [x] 2.3 The AntennaDemux suite passes in a CI loop
