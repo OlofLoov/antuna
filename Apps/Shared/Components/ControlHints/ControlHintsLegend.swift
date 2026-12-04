@@ -71,6 +71,7 @@
             switch self {
             case .click: "circle.circle"
             case .clickLeftRight: "arrowtriangle.left.and.line.vertical.and.arrowtriangle.right"
+            case .holdLeftRight: "forward"
             case .hold: "hand.tap"
             case .swipeUpDown: "arrow.up.and.down"
             case .swipeDown: "arrow.down"

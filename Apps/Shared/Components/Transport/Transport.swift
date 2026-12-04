@@ -2,10 +2,11 @@ import AntennaCore
 import SwiftUI
 
 /// The pieces that show and move the time of a movie or episode
-/// (player-controls-and-playback-errors/move-around-in-a-movie-or-episode;
-/// `TV-Title-Player-Transport`, `TV-Title-Player-Scrub`,
-/// `iPhone-Title-Player-Transport`, `iPad-Title-Player-Transport`). They
-/// take values and closures only.
+/// (player-controls-and-playback-errors/move-around-in-a-movie-or-episode,
+/// player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode;
+/// `TV-Title-Player-Transport`, `TV-Title-Player-Scrub`, `TV-Title-Player-Scan`,
+/// `iPhone-Title-Player-Transport`, `iPhone-Title-Player-Scan`,
+/// `iPad-Title-Player-Transport`). They take values and closures only.
 enum Transport {
     /// The times the controls show, worked out by the screen.
     struct Times: Equatable {
@@ -17,6 +18,40 @@ enum Transport {
         let fraction: Double?
         /// "12 minutes, 4 seconds of 1 hour, 30 minutes", for VoiceOver.
         let spoken: String
+    }
+
+    /// A fast-forward or rewind as the badge shows it, worked out by the screen.
+    struct Scan: Equatable {
+        /// Picks the glyph: fast-forward when true, rewind when false.
+        let forward: Bool
+        /// "2×", "3×" or "4×".
+        let badge: String
+        /// "Fast-forwarding at 2 times speed", for VoiceOver.
+        let spoken: String
+    }
+
+    /// The speed and direction of a scan in a white capsule, as the scrub
+    /// target's time on Apple TV. The glyph never flips in a right-to-left
+    /// language (design-system/playback-glyphs-keep-their-meaning).
+    struct ScanBadge: View {
+        let scan: Scan
+
+        var body: some View {
+            HStack(spacing: ScanBadge.spacing) {
+                Image(systemName: scan.forward ? "forward.fill" : "backward.fill")
+                    .environment(\.layoutDirection, .leftToRight)
+                Text(scan.badge)
+                    .monospacedDigit()
+            }
+            .font(.headline)
+            .foregroundStyle(Palette.ground)
+            .padding(ScanBadge.insets)
+            .background(Palette.text, in: Capsule())
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(scan.spoken)
+            .accessibilityIdentifier("title.transport.scan")
+        }
     }
 
     /// A line over the picture for a few seconds, read aloud by VoiceOver.
@@ -44,7 +79,8 @@ enum Transport {
         /// played part in the accent with the knob, the elapsed time under
         /// its left end and the remaining time under its right. While a
         /// slide moves a target, a second knob and its time show above the
-        /// bar. The bar itself never takes focus; the accessory at the end
+        /// bar. While a scan runs, its badge takes the play glyph's place.
+        /// The bar itself never takes focus; the accessory at the end
         /// of the title row, the Audio and Subtitles button, can.
         struct Bar<Accessory: View>: View {
             let title: String
@@ -52,27 +88,34 @@ enum Transport {
             let isPaused: Bool
             /// Where a slide points, 0 to 1, and its time; nil when none.
             var target: (fraction: Double, time: String)?
+            /// The fast-forward or rewind running, nil when none.
+            var scan: Scan?
             @ViewBuilder var accessory: Accessory
 
             init(
-                title: String, times: Times, isPaused: Bool, target: (fraction: Double, time: String)? = nil,
+                title: String, times: Times, isPaused: Bool, target: (fraction: Double, time: String)? = nil, scan: Scan? = nil,
                 @ViewBuilder accessory: () -> Accessory = { EmptyView() }
             ) {
                 self.title = title
                 self.times = times
                 self.isPaused = isPaused
                 self.target = target
+                self.scan = scan
                 self.accessory = accessory()
             }
 
             var body: some View {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 16) {
-                        Image(systemName: isPaused ? "pause.fill" : "play.fill")
-                            .font(.headline)
-                            .foregroundStyle(Palette.textMuted)
-                            .accessibilityLabel(isPaused ? "Paused" : "Playing")
-                            .accessibilityIdentifier("title.transport.stateGlyph")
+                        if let scan {
+                            ScanBadge(scan: scan)
+                        } else {
+                            Image(systemName: isPaused ? "pause.fill" : "play.fill")
+                                .font(.headline)
+                                .foregroundStyle(Palette.textMuted)
+                                .accessibilityLabel(isPaused ? "Paused" : "Playing")
+                                .accessibilityIdentifier("title.transport.stateGlyph")
+                        }
                         Text(title)
                             .font(.headline)
                             .lineLimit(1)
@@ -152,8 +195,25 @@ enum Transport {
         }
     }
 
+    extension Transport.ScanBadge {
+        static let spacing: CGFloat = 10
+        static let insets = EdgeInsets(top: 8, leading: 18, bottom: 8, trailing: 18)
+    }
+
     private let previewTimes = Transport.Times(
         elapsed: "12:04", remaining: "-1:17:56", fraction: 724.0 / 5400, spoken: "12 minutes, 4 seconds of 1 hour, 30 minutes")
+
+    #Preview("Transport bar, Apple TV, fast-forwarding", traits: .fixedLayout(width: 1920, height: 360)) {
+        Transport.Bar(
+            title: "The Long Way Home",
+            times: Transport.Times(elapsed: "22:08", remaining: "-1:07:52", fraction: 1328.0 / 5400, spoken: ""),
+            isPaused: true, scan: Transport.Scan(forward: true, badge: "2×", spoken: "Fast-forwarding at 2 times speed")
+        ) {
+            Transport.TracksButton(subtitlesOn: false, isAvailable: true, reachable: true) {}
+        }
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .background(Color(white: 0.2))
+    }
 
     #Preview("Transport bar, Apple TV, playing", traits: .fixedLayout(width: 1920, height: 360)) {
         Transport.Bar(title: "The Long Way Home", times: previewTimes, isPaused: false)
@@ -186,31 +246,42 @@ enum Transport {
         /// the bottom. The scrubber follows a finger or the pointer from
         /// anywhere on its 44 pt height and seeks once on release, as Live's
         /// timeshift scrubber does; VoiceOver swipes on it skip 10 seconds.
+        /// Holding back 10 or forward 10 starts a scan, whose badge shows
+        /// above the middle row while it runs.
         struct Controls: View {
             @Environment(\.accent) private var accent
             let times: Times
             let isPaused: Bool
+            /// The fast-forward or rewind running, nil when none.
+            var scan: Scan?
             let playPause: () -> Void
             let skip: (_ forward: Bool) -> Void
+            /// A hold on back 10 or forward 10, or its VoiceOver action.
+            var beginScan: (_ forward: Bool) -> Void = { _ in }
             let drag: (_ fraction: Double) -> Void
             let endDrag: () -> Void
             @Environment(\.layoutDirection) private var direction
+            @Environment(\.locale) private var locale
 
             var body: some View {
                 VStack {
                     Spacer()
                     GlassEffectContainer {
                         HStack(spacing: 36) {
-                            round("gobackward.10", label: "Back 10 seconds", id: "title.transport.skipBack", font: .title2) { skip(false) }
+                            skipButton(forward: false)
                             round(
                                 isPaused ? "play.fill" : "pause.fill", label: isPaused ? "Play" : "Pause", id: "title.transport.playPause",
                                 font: .largeTitle, action: playPause)
-                            round("goforward.10", label: "Forward 10 seconds", id: "title.transport.skipForward", font: .title2) {
-                                skip(true)
-                            }
+                            skipButton(forward: true)
                         }
                     }
                     .fixedSize()
+                    .overlay(alignment: .top) {
+                        if let scan {
+                            ScanBadge(scan: scan)
+                                .alignmentGuide(.top) { $0[.bottom] + 16 }
+                        }
+                    }
                     Spacer()
                     HStack(spacing: 12) {
                         Text(times.elapsed)
@@ -267,6 +338,23 @@ enum Transport {
                 .accessibilityIdentifier("title.transport.scrubber")
             }
 
+            /// Back 10 or forward 10: a click skips, or steps a running scan; a
+            /// hold starts a scan. VoiceOver names both scans as actions.
+            private func skipButton(forward: Bool) -> some View {
+                HoldButton(click: { skip(forward) }, hold: { beginScan(forward) }) {
+                    Image(systemName: forward ? "goforward.10" : "gobackward.10")
+                        .font(.title2)
+                        .foregroundStyle(Palette.text)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(forward ? "Forward 10 seconds" : "Back 10 seconds")
+                .accessibilityIdentifier(forward ? "title.transport.skipForward" : "title.transport.skipBack")
+                .accessibilityAction(named: Text(KeyCommand.rewind.title(locale))) { beginScan(false) }
+                .accessibilityAction(named: Text(KeyCommand.fastForward.title(locale))) { beginScan(true) }
+            }
+
             private func round(
                 _ symbol: String, label: LocalizedStringResource, id: String, font: Font, action: @escaping () -> Void
             ) -> some View {
@@ -284,8 +372,22 @@ enum Transport {
         }
     }
 
+    extension Transport.ScanBadge {
+        static let spacing: CGFloat = 6
+        static let insets = EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14)
+    }
+
     private let previewTimes = Transport.Times(
         elapsed: "12:04", remaining: "-1:17:56", fraction: 724.0 / 5400, spoken: "12 minutes, 4 seconds of 1 hour, 30 minutes")
+
+    #Preview("Transport controls, iPhone, rewinding", traits: .fixedLayout(width: 390, height: 844)) {
+        Transport.Controls(
+            times: .init(elapsed: "8:31", remaining: "-1:21:29", fraction: 511.0 / 5400, spoken: ""), isPaused: true,
+            scan: Transport.Scan(forward: false, badge: "3×", spoken: "Rewinding at 3 times speed"), playPause: {}, skip: { _ in },
+            drag: { _ in }, endDrag: {}
+        )
+        .background(Color(white: 0.2))
+    }
 
     #Preview("Transport controls, iPhone, playing", traits: .fixedLayout(width: 390, height: 844)) {
         Transport.Controls(times: previewTimes, isPaused: false, playPause: {}, skip: { _ in }, drag: { _ in }, endDrag: {})
