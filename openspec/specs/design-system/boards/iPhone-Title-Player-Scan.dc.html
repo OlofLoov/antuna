@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPhone movie player, rewinding at 3x</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5BB8FF}a:hover{color:#8ECDFF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #000; font-family: -apple-system, system-ui, 'Helvetica Neue', sans-serif; color: #F2F4F8; box-sizing: border-box">
+
+  <!-- movies.player while scanning (player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode). The title is paused under the scan, so there is no sound and the middle button shows play; the picture changes each time the player lands on the scan's time, up to twice a second. The controls stay up for as long as the scan runs. The Next episode button and the Up next card do not show while it scans. iPad and Mac draw the same controls at their size, the badge above the middle row. -->
+  <div style="position: absolute; left: 0; right: 0; top: 312px; height: 219px; background: #1A2535"></div>
+
+  <div style="position: absolute; inset: 0; background: rgba(8,10,14,0.35)"></div>
+
+  <!-- movies.player.close and player.tracks as on iPhone-Title-Player-Transport -->
+  <div style="position: absolute; left: 16px; top: 62px; width: 44px; height: 44px; border-radius: 22px; background: rgba(255,255,255,0.16); backdrop-filter: blur(20px); display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </div>
+  <div style="position: absolute; right: 16px; top: 62px; height: 44px; width: 44px; border-radius: 22px; background: rgba(255,255,255,0.16); backdrop-filter: blur(20px); display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="M10.5 10a2 2 0 1 0 0 3M16.5 10a2 2 0 1 0 0 3"/></svg>
+  </div>
+
+  <!-- title.transport.scan, centered 16 pt above the middle row: a white capsule with the SF Symbol backward.fill, or forward.fill while fast-forwarding, and "3×" in headline (17) with monospaced digits, ground-colored, 6 pt by 14 pt padding. A plain capsule, not glass (design-system/liquid-glass-stays-on-the-navigation-layer). The glyph never flips in a right-to-left language. VoiceOver: "Rewinding at 3 times speed". -->
+  <div style="position: absolute; left: 0; right: 0; top: 336px; display: flex; justify-content: center">
+    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: #F2F4F8; color: #0B0E13; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#0B0E13"><path d="M21 6l-9 6 9 6zM12 6l-9 6 9 6z"/></svg>
+      <span>3×</span>
+    </span>
+  </div>
+
+  <!-- title.transport middle row as on iPhone-Title-Player-Transport. A press of half a second on title.transport.skipBack starts rewind at 2×, on title.transport.skipForward fast-forward at 2×; the release does nothing more. While scanning a tap on either steps the speed (4× back, 3× back, 2× back, 2×, 3×, 4×, the ends hold), and title.transport.playPause plays from the scan's time. VoiceOver offers Rewind and Fast Forward as actions on both skip buttons. -->
+  <div style="position: absolute; left: 0; right: 0; top: 386px; display: flex; justify-content: center; align-items: center; gap: 36px">
+    <div style="width: 60px; height: 60px; border-radius: 30px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><text x="12" y="15.5" font-size="7" text-anchor="middle" fill="currentColor" stroke="none" font-family="-apple-system, system-ui">10</text></svg>
+    </div>
+    <div style="width: 76px; height: 76px; border-radius: 38px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7z"/></svg>
+    </div>
+    <div style="width: 60px; height: 60px; border-radius: 30px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/><text x="12" y="15.5" font-size="7" text-anchor="middle" fill="currentColor" stroke="none" font-family="-apple-system, system-ui">10</text></svg>
+    </div>
+  </div>
+
+  <!-- Bottom row as on iPhone-Title-Player-Transport; the times and the knob follow the scan's time. A drag stops the scan and plays from where the finger lifts. -->
+  <div style="position: absolute; left: 20px; right: 20px; bottom: 46px; display: flex; align-items: center; gap: 12px; font-size: 13px; font-variant-numeric: tabular-nums">
+    <span>8:31</span>
+    <div style="position: relative; flex: 1 1 auto; height: 28px">
+      <div style="position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.3)"></div>
+      <div style="position: absolute; left: 0; width: 9.5%; top: 12px; height: 4px; border-radius: 2px; background: {{accent}}"></div>
+      <div style="position: absolute; left: calc(9.5% - 14px); top: 0; width: 28px; height: 28px; border-radius: 14px; background: #F2F4F8; box-shadow: 0 2px 6px rgba(0,0,0,.35)"></div>
+    </div>
+    <span>-1:21:29</span>
+  </div>
+
+  <!-- Keyboard: Shift-Left Arrow rewinds and Shift-Right Arrow fast-forwards (swapped in a right-to-left language), starting at 2× or stepping a running scan; Space plays from the scan's time; Escape goes back to where the scan began instead of closing. -->
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#5BB8FF","options":["#5BB8FF","#FFB454","#4FD1C5","#C084FC"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#5BB8FF' };
+  }
+}
+</script>
+</body>
+</html>

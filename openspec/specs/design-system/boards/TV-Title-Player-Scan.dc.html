@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apple TV movie player, fast-forwarding at 2x</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5BB8FF}a:hover{color:#8ECDFF}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; position: relative; overflow: hidden; background: #1A2535; font-family: -apple-system, system-ui, 'Helvetica Neue', sans-serif; color: #F2F4F8; box-sizing: border-box">
+
+  <!-- movies.player while scanning (player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode). The title is paused under the scan, so there is no sound; the picture changes each time the player lands on the scan's time, up to twice a second. The Next episode button and the Up next card do not show while it scans. -->
+  <div style="position: absolute; inset: 0; background: #1A2535"></div>
+
+  <!-- title.transport as on TV-Title-Player-Transport. It stays up for as long as the scan runs. -->
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 120px 90px 60px; background: linear-gradient(to bottom, rgba(8,10,14,0), rgba(8,10,14,0.85)); display: flex; flex-direction: column; gap: 18px">
+
+    <div style="display: flex; align-items: center; gap: 16px">
+      <!-- title.transport.scan in place of title.transport.stateGlyph: a white capsule (the scrub target's style) with the SF Symbol forward.fill, or backward.fill while rewinding, and "2×", "3×" or "4×" in headline (38) with monospaced digits, ground-colored, 8 pt by 18 pt padding. The glyph never flips in a right-to-left language (design-system/playback-glyphs-keep-their-meaning). VoiceOver: "Fast-forwarding at 2 times speed" or "Rewinding at 3 times speed". -->
+      <span style="display: inline-flex; align-items: center; gap: 10px; padding: 8px 18px; border-radius: 999px; background: #F2F4F8; color: #0B0E13; font-size: 38px; font-weight: 600; font-variant-numeric: tabular-nums">
+        <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="#0B0E13"><path d="M3 6l9 6-9 6zM12 6l9 6-9 6z"/></svg>
+        <span>2×</span>
+      </span>
+      <span style="font-size: 38px; font-weight: 600">The Long Way Home</span>
+      <span style="margin-left: auto; width: 66px; height: 66px; border-radius: 33px; background: rgba(255,255,255,0.14); display: inline-flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F2F4F8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M7 10h4M13 10h4M7 13h6"/></svg>
+      </span>
+    </div>
+
+    <!-- title.transport.track: the knob and the played part follow the scan's time, which runs at 2, 3 or 4 times real time, forward or back -->
+    <div style="position: relative; height: 40px">
+      <div style="position: absolute; left: 0; right: 0; top: 15px; height: 10px; border-radius: 5px; background: rgba(255,255,255,0.25)"></div>
+      <div style="position: absolute; left: 0; width: 24.6%; top: 15px; height: 10px; border-radius: 5px; background: {{accent}}"></div>
+      <div style="position: absolute; left: calc(24.6% - 12px); top: 8px; width: 24px; height: 24px; border-radius: 12px; background: #F2F4F8"></div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; font-size: 31px; color: #A7B0BF; font-variant-numeric: tabular-nums">
+      <span>22:08</span>
+      <span>-1:07:52</span>
+    </div>
+  </div>
+
+  <!-- Remote: holding right starts fast-forward at 2×, holding left rewind at 2×. While scanning, each click right steps 4× back, 3× back, 2× back, 2×, 3×, 4× toward 4× forward, and each click left the other way; the ends hold and there is no 1×. Select or play/pause plays from the scan's time with sound; Menu goes back to where the scan began and plays if it was playing, and the next Menu closes the movie. A slide does nothing while scanning. At the end the movie finishes as a skip past the end does; at the start it plays from the beginning. A server that cannot skip says "This stream can't skip" and nothing scans. Hints while scanning: Click left or right, Change speed; Click, Play from here; Back, Cancel. -->
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#5BB8FF","options":["#5BB8FF","#FFB454","#4FD1C5","#C084FC"]},"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#5BB8FF' };
+  }
+}
+</script>
+</body>
+</html>
