@@ -16,7 +16,7 @@ Split from `add-feature-website` on 2026-11-27, when that change was archived wi
 - A check in a browser that following links with JavaScript on opens pages without a reload.
 
 Out of scope:
-- Languages (`website-languages`).
+- Other languages. The site stays English only (owner, 2026-12-04).
 - New pages or features on the site.
 
 ## Capabilities
