@@ -2,7 +2,7 @@ import Foundation
 
 /// A button or gesture on the Siri Remote, as a remote hint names it.
 public enum RemoteControl: String, CaseIterable, Sendable {
-    case click, clickLeftRight, hold, swipeUpDown, swipeDown, swipeLeftRight, swipe, playPause, back
+    case click, clickLeftRight, holdLeftRight, hold, swipeUpDown, swipeDown, swipeLeftRight, swipe, playPause, back
 
     /// What the legend calls it: "Click", "Swipe up or down", "Back".
     public var name: String { name(.autoupdatingCurrent) }
@@ -12,6 +12,7 @@ public enum RemoteControl: String, CaseIterable, Sendable {
         return switch self {
         case .click: words("Click")
         case .clickLeftRight: words("Click left or right")
+        case .holdLeftRight: words("Hold left or right")
         case .hold: words("Hold")
         case .swipeUpDown: words("Swipe up or down")
         case .swipeDown: words("Swipe down")
@@ -58,6 +59,9 @@ public enum ControlHintScreen: Hashable, Sendable {
     /// has set a new place that select plays from. `nextEpisode` while the
     /// Next episode button shows (up-next/up-next-on-the-siri-remote).
     case titlePlayer(scrubbing: Bool, nextEpisode: Bool = false)
+    /// A movie or episode fast-forwarding or rewinding
+    /// (player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode).
+    case titleScan
     /// Focus on the Next episode button.
     case nextEpisodeButton
     /// Focus on the Audio and Subtitles button on the movie player's bar
@@ -152,14 +156,20 @@ public enum ControlHintScreen: Hashable, Sendable {
         case .titlePlayer(scrubbing: false, nextEpisode: false):
             [
                 ControlHint(.clickLeftRight, words("Skip 10 seconds")),
+                ControlHint(.holdLeftRight, words("Fast-forward or rewind")),
                 ControlHint(.swipeLeftRight, words("Scrub")),
                 ControlHint(.swipeDown, words("Audio and subtitles")),
-                ControlHint(.playPause, words("Pause or play")),
                 ControlHint(.back, words("Stop and go back")),
             ]
         case .titlePlayer(scrubbing: true, _):
             [
                 ControlHint(.swipeLeftRight, words("Move the new place")),
+                ControlHint(.click, words("Play from here")),
+                ControlHint(.back, words("Cancel")),
+            ]
+        case .titleScan:
+            [
+                ControlHint(.clickLeftRight, words("Change speed")),
                 ControlHint(.click, words("Play from here")),
                 ControlHint(.back, words("Cancel")),
             ]
@@ -209,13 +219,13 @@ public enum ControlHintScreen: Hashable, Sendable {
 extension ControlHintScreen {
     /// Screens that count as one place for the schedule. The info bar
     /// coming and going over the picture, the highlight crossing from the
-    /// groups to the channels, or a slide starting a scrub does not bring
-    /// the legend back.
+    /// groups to the channels, or a slide starting a scrub or a held press
+    /// starting a scan does not bring the legend back.
     var place: ControlHintScreen {
         switch self {
         case .livePicture, .infoBar: .livePicture(swipe: .changesChannel)
         case .overlayGroups, .overlayChannels: .overlayGroups
-        case .titlePlayer: .titlePlayer(scrubbing: false)
+        case .titlePlayer, .titleScan: .titlePlayer(scrubbing: false)
         case .upNext: .upNext(asking: false)
         case .guide, .tabBar, .titleRows, .titlePage, .settings, .nextEpisodeButton, .titleTracksButton: self
         }
@@ -234,7 +244,7 @@ extension ControlHintScreen {
         case .livePicture, .infoBar, .overlayGroups, .overlayChannels, .guide: .live
         case .titleRows(.movie): .movies
         case .titleRows(.series): .series
-        case .tabBar, .titlePage, .titlePlayer, .nextEpisodeButton, .titleTracksButton, .upNext, .settings: nil
+        case .tabBar, .titlePage, .titlePlayer, .titleScan, .nextEpisodeButton, .titleTracksButton, .upNext, .settings: nil
         }
     }
 }

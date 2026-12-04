@@ -8,6 +8,7 @@ import Testing
         .livePicture(swipe: .changesChannel), .livePicture(swipe: .showsZapBar), .infoBar(swipe: .changesChannel),
         .infoBar(swipe: .showsZapBar), .overlayGroups, .overlayChannels, .guide, .tabBar, .titleRows(.movie), .titleRows(.series),
         .titlePage, .titlePlayer(scrubbing: false), .titlePlayer(scrubbing: true), .titlePlayer(scrubbing: false, nextEpisode: true),
+        .titleScan,
         .nextEpisodeButton, .titleTracksButton, .upNext(asking: false), .upNext(asking: true), .settings,
     ]
 
@@ -49,6 +50,18 @@ import Testing
         #expect(ControlHintScreen.titlePlayer(scrubbing: false).hints(.english).contains(ControlHint(.swipeDown, "Audio and subtitles")))
         #expect(ControlHintScreen.titlePlayer(scrubbing: false).hints(.english).first == ControlHint(.clickLeftRight, "Skip 10 seconds"))
         #expect(ControlHintScreen.titlePlayer(scrubbing: true).hints(.english).contains(ControlHint(.back, "Cancel")))
+    }
+
+    @Test("control-hints/each-screen-lists-its-own-actions the movie player names the hold, and a scan its speed")
+    func scan() {
+        // player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode
+        let playing = ControlHintScreen.titlePlayer(scrubbing: false).hints(.english)
+        #expect(playing.contains(ControlHint(.holdLeftRight, "Fast-forward or rewind")))
+        #expect(RemoteControl.holdLeftRight.name(.english) == "Hold left or right")
+        #expect(
+            ControlHintScreen.titleScan.hints(.english) == [
+                ControlHint(.clickLeftRight, "Change speed"), ControlHint(.click, "Play from here"), ControlHint(.back, "Cancel"),
+            ])
     }
 
     @Test("control-hints/each-screen-lists-its-own-actions the movie player names swipe down for audio and subtitles")
@@ -126,8 +139,10 @@ import Testing
             schedule.arrive(at: .titlePlayer(scrubbing: false)),
             // A slide starting a scrub is the same place.
             schedule.arrive(at: .titlePlayer(scrubbing: true)),
+            // So is a held press starting a scan.
+            schedule.arrive(at: .titleScan),
         ]
-        #expect(player == [true, false])
+        #expect(player == [true, false, false])
         #expect(ControlHintSchedule.visibleFor == .seconds(6))
     }
 
