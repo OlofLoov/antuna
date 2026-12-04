@@ -59,7 +59,7 @@ The system SHALL list the actions of the part of the screen that has the highlig
 #### Scenario: Audio and subtitles in the movie player
 - **GIVEN** a movie playing on Apple TV with no Next episode button
 - **WHEN** the legend shows
-- **THEN** it lists swipe down for audio and subtitles, and no hold
+- **THEN** it lists swipe down for audio and subtitles, and no hold of select
 - **AND** with focus on the bar's Audio and Subtitles button it lists Click for audio and subtitles and Back to keep watching
 
 #### Scenario: Up next
@@ -67,6 +67,12 @@ The system SHALL list the actions of the part of the screen that has the highlig
 - **WHEN** the legend shows
 - **THEN** it lists Click to play now, click left or right to skip 10 seconds, play/pause to pause or play, and Back to cancel
 - **AND** for "Still watching?" it lists Click to keep watching and Back to cancel
+
+#### Scenario: Fast-forward and rewind in the movie player
+- **GIVEN** a movie playing on Apple TV with no Next episode button
+- **WHEN** the legend shows
+- **THEN** it lists hold left or right to fast-forward or rewind
+- **AND** while the movie scans it lists click left or right to change speed, Click to play from here and Back to cancel
 
 ### Requirement: Hints fade and come back on a new screen
 The system SHALL show the legend when the highlight reaches a new screen and fade it six seconds later. The info bar coming and going over the picture, and moving between the overlay's groups and channels, SHALL count as the same screen. A screen SHALL show its legend at most three times per launch, except on the first playback after a launch and on each move between Live, Movies and Series, which SHALL always show it. With Reduce Motion on, the legend SHALL appear and go without animation.
