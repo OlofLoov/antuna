@@ -191,6 +191,37 @@ final class ShelfPlayerUITests: XCTestCase {
         XCTAssertTrue(app.element("movies.player.close").exists)
     }
 
+    // player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode
+    func testHoldingForwardScansAndPlayPlaysFromThere() throws {
+        let app = try launch()
+        open(app, "movies")
+        let poster = card(app, "movies", in: "continueWatching", "xtream#cabin#vod#2")
+        XCTAssertTrue(poster.waitForExistence(timeout: 5))
+        poster.tap()
+        expectPlayer(app, "playing 2.mp4 from 2160")
+        let forward = app.element("title.transport.skipForward")
+        XCTAssertTrue(forward.waitForExistence(timeout: 5))
+
+        forward.press(forDuration: 1)
+        let badge = app.element("title.transport.scan")
+        XCTAssertTrue(badge.waitForExistence(timeout: 3), "the badge shows while it scans")
+        XCTAssertEqual(badge.label, "Fast-forwarding at 2 times speed")
+        expectPlayer(app, "paused 2.mp4 from 2160")
+        forward.tap()
+        let faster = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Fast-forwarding at 3 times speed'"), object: badge)
+        XCTAssertEqual(XCTWaiter().wait(for: [faster], timeout: 3), .completed, "a tap steps the speed; it read \(badge.label)")
+        let probe = app.element("shelf.debug.position")
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != 'at 2160'"), object: probe)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 5), .completed, "the picture follows the scan")
+
+        app.element("title.transport.playPause").tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: badge)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 3), .completed)
+        expectPlayer(app, "playing 2.mp4 from 2160")
+        let landed = Int((probe.value as? String ?? "").dropFirst(3)) ?? 0
+        XCTAssertGreaterThan(landed, 2162, "it plays from where the scan got to")
+    }
+
     // player-controls-and-playback-errors/move-around-in-a-movie-or-episode, double tap
     func testDoubleTapSkips() throws {
         let app = try launch()

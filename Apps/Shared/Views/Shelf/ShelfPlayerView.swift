@@ -7,7 +7,9 @@ import SwiftUI
 /// The transport shows the time and moves it
 /// (player-controls-and-playback-errors/move-around-in-a-movie-or-episode;
 /// `iPhone-Title-Player-Transport`, `iPad-Title-Player-Transport`,
-/// `TV-Title-Player-Transport`, `TV-Title-Player-Scrub`). The audio and
+/// `TV-Title-Player-Transport`, `TV-Title-Player-Scrub`), and fast-forwards
+/// and rewinds it (player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode;
+/// `TV-Title-Player-Scan`, `iPhone-Title-Player-Scan`). The audio and
 /// subtitle lists sit top right on iPhone, iPad and Mac. On Apple TV they
 /// are a panel opened from the bar's Audio and Subtitles button or by
 /// holding select (`iPhone-Title-Player-Tracks`, `iPad-Title-Player-Tracks`,
@@ -84,22 +86,13 @@ extension ShelfPlayback.UpNextShown {
     var primary: String { isAsking ? UpNextText.keepWatching() : UpNextText.playNow() }
 }
 
-extension TitleTransport {
-    /// The times the controls show, at the target while one is set.
-    var times: Transport.Times {
-        let timeline = timeline
-        let shown = shownTime
-        return Transport.Times(
-            elapsed: timeline.elapsedText(at: shown), remaining: timeline.remainingText(at: shown),
-            fraction: timeline.fraction(of: shown), spoken: timeline.spokenText(at: shown))
-    }
-}
-
 #if os(tvOS)
     /// The Siri Remote over the playing title. The picture takes focus so
     /// select, Menu and play/pause reach it; the panel takes focus while
     /// open. Select and play/pause play and pause, or play from the target
-    /// of a slide. Menu puts a target back, or closes the title. Down
+    /// of a slide or a scan. Holding left or right starts a scan, and clicks
+    /// while it runs change its speed. Menu puts a target back, goes back to
+    /// where a scan began, or closes the title. Down
     /// reaches the Next episode button while it shows, then the bar's Audio
     /// and Subtitles button, which opens the panel on Subtitles. Holding
     /// select opens it on Audio. A hint layer for the remote goes between
@@ -121,7 +114,7 @@ extension TitleTransport {
 
         var body: some View {
             let panel = playback.tracks?.panel
-            let upNext = panel == nil ? playback.upNext : nil
+            let upNext = panel == nil ? transport.upNext(playback.upNext) : nil
             let card = transport.isScrubbing ? nil : upNext?.card
             ZStack {
                 HoldButton(click: transport.select, hold: { openPanel(on: .audio) }) {
@@ -130,7 +123,10 @@ extension TitleTransport {
                 .buttonStyle(FocusHolderStyle())
                 .disabled(panel != nil || card != nil || !pictureReachable)
                 .focused($focus, equals: .picture)
-                .controlHints(.titlePlayer(scrubbing: transport.isScrubbing, nextEpisode: upNext?.isButton == true))
+                .controlHints(
+                    transport.isScanning
+                        ? .titleScan : .titlePlayer(scrubbing: transport.isScrubbing, nextEpisode: upNext?.isButton == true)
+                )
                 .task(id: pictureReachable) { if pictureReachable { focus = .picture } }
                 .onExitCommand { menu() }
                 .onPlayPauseCommand { transport.select() }
@@ -139,7 +135,10 @@ extension TitleTransport {
                 .onMoveCommand { move($0, nextEpisode: upNext?.isButton == true) }
                 .accessibilityHidden(true)
                 if transport.controlsShown, panel == nil {
-                    Transport.Bar(title: title, times: transport.times, isPaused: transport.isPaused, target: target) {
+                    Transport.Bar(
+                        title: title, times: transport.times, isPaused: transport.isPaused, target: target,
+                        scan: transport.shownScan(locale)
+                    ) {
                         if let tracks = playback.tracks {
                             tracksButton(tracks, nextEpisode: upNext?.isButton == true)
                         }
@@ -171,6 +170,7 @@ extension TitleTransport {
                 TitleRemote(
                     active: panel == nil,
                     click: { transport.click(forward: direction.isTrailing(right: $0)) },
+                    held: { transport.beginScan(forward: direction.isTrailing(right: $0)) },
                     slideBegan: { transport.beginSlide() },
                     slid: { transport.slide(by: direction.towardTrailing($0)) },
                     slideEnded: { transport.endSlide() }
@@ -274,6 +274,7 @@ extension TitleTransport {
 
         private func menu() {
             if transport.isScrubbing { return transport.cancelScrub() }
+            if transport.isScanning { return transport.cancelScan() }
             Task { await playback.close() }
         }
 
@@ -306,8 +307,9 @@ extension TitleTransport {
 #else
     /// Touch, pointer and keys over the playing title. A tap shows and
     /// hides the controls, a double tap on either half skips 10 seconds on
-    /// iPhone and iPad, and the pointer shows them on a Mac. Left, right and
-    /// Space skip and pause from a keyboard; Escape closes.
+    /// iPhone and iPad, and the pointer shows them on a Mac. Holding back
+    /// 10 or forward 10 scans. Left, right and Space skip and pause from a
+    /// keyboard, Shift-Left and Shift-Right scan; Escape ends a scan or closes.
     private struct TitleTouchLayer: View {
         let playback: ShelfPlayback
         let transport: TitleTransport
@@ -321,6 +323,7 @@ extension TitleTransport {
 
         var body: some View {
             let pickerOpen = playback.tracks?.pickerOpen ?? false
+            let upNext = transport.upNext(playback.upNext)
             ZStack(alignment: .topLeading) {
                 surface
                 if transport.controlsShown {
@@ -329,9 +332,10 @@ extension TitleTransport {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                     Transport.Controls(
-                        times: transport.times, isPaused: transport.isPaused,
+                        times: transport.times, isPaused: transport.isPaused, scan: transport.shownScan(locale),
                         playPause: { transport.playPause() },
                         skip: { transport.skip(forward: $0) },
+                        beginScan: { transport.beginScan(forward: $0) },
                         drag: { transport.drag(to: $0) },
                         endDrag: { transport.endDrag() })
                     close
@@ -346,7 +350,7 @@ extension TitleTransport {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 72)
                 }
-                if let upNext = playback.upNext {
+                if let upNext {
                     nextEpisode(upNext)
                         .padding(.trailing, 16)
                         .padding(.bottom, transport.controlsShown ? 76 : 24)
@@ -354,9 +358,9 @@ extension TitleTransport {
                         .transition(.opacity)
                 }
             }
-            .background { keys(pickerOpen: pickerOpen, cardShows: playback.upNext?.card != nil) }
+            .background { keys(pickerOpen: pickerOpen, cardShows: upNext?.card != nil) }
             .menuCommand(\.playbackCommands, menuCommands(pickerOpen: pickerOpen))
-            .animation(.easeOut(duration: 0.2), value: playback.upNext)
+            .animation(.easeOut(duration: 0.2), value: upNext)
             .animation(.easeOut(duration: 0.2), value: transport.controlsShown)
             .onChange(of: voiceOver || pickerOpen, initial: true) { _, holds in
                 transport.held = holds
@@ -418,9 +422,11 @@ extension TitleTransport {
             }
         }
 
-        /// The Playback menu's first items on iPad and Mac: Space, and Left
-        /// and Right by 10 seconds, off while the track list is open
-        /// (keyboard-commands/menu-items-follow-the-screen-in-front).
+        /// The Playback menu's first items on iPad and Mac: Space, Left and
+        /// Right by 10 seconds, and Rewind and Fast Forward on Shift-Left and
+        /// Shift-Right, off while the track list is open
+        /// (keyboard-commands/menu-items-follow-the-screen-in-front,
+        /// keyboard-commands/fast-forward-and-rewind-from-the-keyboard).
         private func menuCommands(pickerOpen: Bool) -> PlaybackCommands {
             PlaybackCommands(
                 playPause: MenuCommand(title: KeyCommand.pauseTitle(paused: transport.isPaused), isEnabled: !pickerOpen) {
@@ -431,15 +437,23 @@ extension TitleTransport {
                 },
                 skipForward: MenuCommand(title: KeyCommand.skipTitle(forward: true, seconds: 10), isEnabled: !pickerOpen) {
                     transport.skip(forward: true)
+                },
+                rewind: MenuCommand(title: KeyCommand.rewind.title, isEnabled: !pickerOpen) {
+                    transport.beginScan(forward: false)
+                },
+                fastForward: MenuCommand(title: KeyCommand.fastForward.title, isEnabled: !pickerOpen) {
+                    transport.beginScan(forward: true)
                 })
         }
 
         /// Left and right skip, Space plays and pauses, Escape closes. In a
         /// right-to-left language the arrows swap with the mirrored bar:
         /// Right goes back, Left forward. They
-        /// work while the controls are hidden. While the Up next card shows,
-        /// Escape is the card's Cancel instead. Where the menus have the
-        /// first three, only Escape is here.
+        /// work while the controls are hidden. Shift-Left and Shift-Right
+        /// rewind and fast-forward, swapped the same way. While the Up next
+        /// card shows, Escape is the card's Cancel instead; during a scan it
+        /// goes back to where the scan began. Where the menus have the
+        /// others, only Escape is here.
         private func keys(pickerOpen: Bool, cardShows: Bool) -> some View {
             ZStack {
                 if !inMenus {
@@ -450,12 +464,19 @@ extension TitleTransport {
                             .keyboardShortcut(direction.trailingArrow, modifiers: [])
                         Button("Play or pause") { transport.playPause() }
                             .keyboardShortcut(.space, modifiers: [])
+                        Button(KeyCommand.rewind.title) { transport.beginScan(forward: false) }
+                            .keyboardShortcut(direction.leadingArrow, modifiers: .shift)
+                        Button(KeyCommand.fastForward.title) { transport.beginScan(forward: true) }
+                            .keyboardShortcut(direction.trailingArrow, modifiers: .shift)
                     }
                     .disabled(pickerOpen)
                 }
                 if !cardShows {
-                    Button("Close") { Task { await playback.close() } }
-                        .keyboardShortcut(.cancelAction)
+                    Button("Close") {
+                        if transport.isScanning { return transport.cancelScan() }
+                        Task { await playback.close() }
+                    }
+                    .keyboardShortcut(.cancelAction)
                 }
             }
             .frame(width: 0, height: 0)

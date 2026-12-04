@@ -17,7 +17,8 @@
     }
 
     /// Playback's first items, from Live or the movie player. Mute and the
-    /// volume items are nil outside Live and on iPad.
+    /// volume items are nil outside Live and on iPad; Rewind and Fast
+    /// Forward are nil outside the movie player.
     struct PlaybackCommands {
         var playPause: MenuCommand
         var skipBack: MenuCommand
@@ -25,6 +26,8 @@
         var mute: MenuCommand?
         var volumeUp: MenuCommand?
         var volumeDown: MenuCommand?
+        var rewind: MenuCommand?
+        var fastForward: MenuCommand?
     }
 
     /// Playback's tile items, from multi-view: one entry per tile, up to four.
@@ -169,6 +172,8 @@
                 item(.playPause, playback?.playPause)
                 item(.skipBack, playback?.skipBack)
                 item(.skipForward, playback?.skipForward)
+                item(.rewind, playback?.rewind)
+                item(.fastForward, playback?.fastForward)
                 #if os(macOS)
                     Divider()
                     item(.mute, playback?.mute)
