@@ -68,6 +68,9 @@ public enum KeyCommand: Hashable, Sendable {
     case find
     case zoomIn, zoomOut
     case playPause, skipBack, skipForward
+    /// Start or step a scan in the movie player
+    /// (keyboard-commands/fast-forward-and-rewind-from-the-keyboard).
+    case rewind, fastForward
     case mute, volumeUp, volumeDown
     case addToMultiView
     /// Tile 1 to 4.
@@ -77,14 +80,19 @@ public enum KeyCommand: Hashable, Sendable {
 
     /// Every command, in menu order.
     public static let all: [KeyCommand] =
-        [.find, .zoomIn, .zoomOut, .playPause, .skipBack, .skipForward, .mute, .volumeUp, .volumeDown, .addToMultiView]
+        [
+            .find, .zoomIn, .zoomOut, .playPause, .skipBack, .skipForward, .rewind, .fastForward, .mute, .volumeUp, .volumeDown,
+            .addToMultiView,
+        ]
         + (1...4).map(KeyCommand.selectTile) + [.removeTile, .goLive, .goGuide, .goMovies, .goSeries, .goSearch, .goSettings]
 
     public var menu: KeyCommandMenu {
         switch self {
         case .find: .edit
         case .zoomIn, .zoomOut: .view
-        case .playPause, .skipBack, .skipForward, .mute, .volumeUp, .volumeDown, .addToMultiView, .selectTile, .removeTile: .playback
+        case .playPause, .skipBack, .skipForward, .rewind, .fastForward, .mute, .volumeUp, .volumeDown, .addToMultiView, .selectTile,
+            .removeTile:
+            .playback
         case .goLive, .goGuide, .goMovies, .goSeries, .goSearch, .goSettings: .go
         }
     }
@@ -97,6 +105,8 @@ public enum KeyCommand: Hashable, Sendable {
         case .playPause: KeyCombination(.space)
         case .skipBack: KeyCombination(.leftArrow)
         case .skipForward: KeyCombination(.rightArrow)
+        case .rewind: KeyCombination(.leftArrow, .shift)
+        case .fastForward: KeyCombination(.rightArrow, .shift)
         case .mute: KeyCombination(.character("m"))
         case .volumeUp: KeyCombination(.upArrow, .command)
         case .volumeDown: KeyCombination(.downArrow, .command)
@@ -116,12 +126,15 @@ public enum KeyCommand: Hashable, Sendable {
     /// the skip buttons mirror there, so Skip Back takes the arrow that
     /// points at the start of the bar, Right Arrow, and Skip Forward takes
     /// Left Arrow (design-system/progress-runs-in-the-reading-direction).
+    /// Rewind and Fast Forward swap their Shift-arrows the same way.
     /// Every other command keeps its key.
     public func combination(rightToLeft: Bool) -> KeyCombination {
         guard rightToLeft else { return combination }
         switch self {
         case .skipBack: return KeyCombination(.rightArrow)
         case .skipForward: return KeyCombination(.leftArrow)
+        case .rewind: return KeyCombination(.rightArrow, .shift)
+        case .fastForward: return KeyCombination(.leftArrow, .shift)
         default: return combination
         }
     }
@@ -139,6 +152,8 @@ public enum KeyCommand: Hashable, Sendable {
         case .skipBack:
             String(localized: LocalizedStringResource("command.back", defaultValue: "Back", locale: locale, bundle: Words.bundle))
         case .skipForward: words("Forward")
+        case .rewind: words("Rewind")
+        case .fastForward: words("Fast Forward")
         case .mute: words("Mute")
         case .volumeUp: words("Volume Up")
         case .volumeDown: words("Volume Down")
@@ -160,6 +175,7 @@ public enum KeyCommand: Hashable, Sendable {
         case .find: [.live, .guide, .search]
         case .zoomIn, .zoomOut: [.guide]
         case .playPause, .skipBack, .skipForward: [.live, .moviePlayer]
+        case .rewind, .fastForward: [.moviePlayer]
         case .mute, .volumeUp, .volumeDown, .addToMultiView: [.live]
         case .selectTile, .removeTile: [.multiView]
         case .goLive, .goGuide, .goMovies, .goSeries, .goSearch, .goSettings: [.window]

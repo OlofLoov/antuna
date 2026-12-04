@@ -81,7 +81,7 @@ import Testing
     @Test("keyboard-commands/typing-is-never-taken-by-a-shortcut single keys and the text field's Command keys dim")
     func typing() {
         let dimmed = KeyCommand.all.filter(\.isDimmedWhileTyping)
-        #expect(dimmed == [.playPause, .skipBack, .skipForward, .mute, .volumeUp, .volumeDown, .removeTile])
+        #expect(dimmed == [.playPause, .skipBack, .skipForward, .rewind, .fastForward, .mute, .volumeUp, .volumeDown, .removeTile])
     }
 
     @Test("keyboard-commands/menu-items-follow-the-screen-in-front titles name what the item does")
@@ -110,8 +110,24 @@ import Testing
         #expect(KeyCommand.skipForward.combination(rightToLeft: false) == KeyCombination(.rightArrow))
         #expect(KeyCommand.skipBack.combination(rightToLeft: true) == KeyCombination(.rightArrow), "the bar starts at the right")
         #expect(KeyCommand.skipForward.combination(rightToLeft: true) == KeyCombination(.leftArrow))
-        for command in KeyCommand.all where command != .skipBack && command != .skipForward {
+        let mirrored: Set<KeyCommand> = [.skipBack, .skipForward, .rewind, .fastForward]
+        for command in KeyCommand.all where !mirrored.contains(command) {
             #expect(command.combination(rightToLeft: true) == command.combination, "\(command)")
         }
+    }
+
+    @Test("keyboard-commands/fast-forward-and-rewind-from-the-keyboard Shift-arrows after the skips, in the movie player only")
+    func scanKeys() {
+        let playback = KeyCommand.all.filter { $0.menu == .playback }
+        #expect(Array(playback.prefix(5)) == [.playPause, .skipBack, .skipForward, .rewind, .fastForward])
+        #expect(KeyCommand.rewind.combination == KeyCombination(.leftArrow, .shift))
+        #expect(KeyCommand.fastForward.combination == KeyCombination(.rightArrow, .shift))
+        #expect(KeyCommand.rewind.screens == [.moviePlayer], "dimmed on Live")
+        #expect(KeyCommand.fastForward.screens == [.moviePlayer])
+        #expect(KeyCommand.rewind.title(.english) == "Rewind")
+        #expect(KeyCommand.fastForward.title(.english) == "Fast Forward")
+        // In Arabic the bar runs from the right, so Shift-Left fast-forwards as Left skips forward.
+        #expect(KeyCommand.rewind.combination(rightToLeft: true) == KeyCombination(.rightArrow, .shift))
+        #expect(KeyCommand.fastForward.combination(rightToLeft: true) == KeyCombination(.leftArrow, .shift))
     }
 }
