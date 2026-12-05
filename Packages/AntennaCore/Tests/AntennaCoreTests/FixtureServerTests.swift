@@ -17,7 +17,7 @@ import Testing
             "wma-and-ac3.mkv", "vorbis.mkv", "vp9.webm", "vp9.mp4", "av1.mkv", "av1.mp4", "dts-5.1.m2ts", "truehd-5.1.mkv", "opus-5.1.mkv",
             "opus.ts", "flac-5.1.mkv", "flac.mp4", "s302m.ts",
             "pcm.mkv", "pcm.mov", "aac-pce.ts", "aac-pce.mkv", "he-aac-v2.ts", "latm.ts", "open-gop-hevc.mkv", "open-gop-h264.mkv",
-            "damaged.ts", "jump-forward.ts", "jump-back.ts", "pts-wrap.ts", "late-audio.ts", "audio-pid-change.ts",
+            "damaged.ts", "sound-muxed-late.ts", "jump-forward.ts", "jump-back.ts", "pts-wrap.ts", "late-audio.ts", "audio-pid-change.ts",
             "audio-description.ts",
             "hevc-640x360.ts", "hev1-in-band.mp4", "hevc-422.mp4",
             "hls-tracks/index.m3u8", "hls-tracks/video.m3u8", "hls-tracks/audio-en.m3u8", "hls-tracks/audio-de.m3u8",

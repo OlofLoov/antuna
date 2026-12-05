@@ -131,6 +131,9 @@ ff -f lavfi -i "$(video 320x180 25 6)" -f lavfi -i "$(tone 440 6)" \
 # The same channel with six video packets lost in the middle of a GOP, as a
 # stream that lost data on the way arrives: FFmpeg marks the picture corrupt.
 python3 -I scripts/drop-ts-packets.py "$out/channel.ts" "$out/damaged.ts" 400 6
+# The same channel with its sound PID 70 packets, about 0.8 seconds of
+# pictures, later in the bytes, as broadcast muxers send sound.
+python3 -I scripts/delay-ts-pid.py "$out/channel.ts" "$out/sound-muxed-late.ts" 0x101 70
 # An off-air channel: the program lists H.264 video but only its sound
 # arrives, 4 seconds of it.
 ff -f lavfi -i "$(video 320x180 25 4)" -f lavfi -i "$(tone 440 4)" \

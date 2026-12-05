@@ -22,6 +22,9 @@ final class SampleFeed: @unchecked Sendable {
 
     /// The presentation time of the last buffer the renderer took.
     private(set) var lastEnqueued: CMTime = .invalid
+    /// The presentation time of the last buffer pushed, waiting or taken.
+    var lastPushed: CMTime { condition.withLock { pushed } }
+    private var pushed: CMTime = .invalid
 
     init(renderer: any AVQueuedSampleBufferRendering, label: String, limit: Int) {
         self.renderer = renderer
@@ -52,6 +55,7 @@ final class SampleFeed: @unchecked Sendable {
             return false
         }
         waiting.append(buffer)
+        pushed = CMSampleBufferGetPresentationTimeStamp(buffer)
         condition.unlock()
         queue.async { [weak self] in self?.drain() }
         return true
@@ -78,6 +82,7 @@ final class SampleFeed: @unchecked Sendable {
             return
         }
         waiting.removeAll()
+        pushed = .invalid
         condition.broadcast()
         condition.unlock()
         queue.sync {
