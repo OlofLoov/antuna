@@ -19,7 +19,7 @@ final class DemuxRun: @unchecked Sendable {
     private var cancelled = false
     private var answer: Once<Result<DemuxStart, any Error>>?
     private var rateFound: (@Sendable (Double) -> Void)?
-    private var waitsForSound = true
+    private(set) var waitsForSound = true
     private(set) var options = PlaybackOptions()
     /// A sound switch `selectAudio` or `resendSound` asked for and the run
     /// has not made yet. A nil stream means the sound that plays.
@@ -278,8 +278,9 @@ final class DemuxRun: @unchecked Sendable {
     }
 
     /// Reads packets into the feeds until the end or `cancel`, calling
-    /// `ready` once the first picture (and, within half a second of stream,
-    /// the first sound) is queued. Returns whether it did.
+    /// `ready` once the first picture and the sound to play with it are
+    /// queued, as `soundCaughtUp` says, or at the end of the bytes once a
+    /// first picture is. Returns whether it did.
     ///
     /// Each packet is read and handled in an autorelease pool of its own.
     /// The thread's own pool drains only when the run ends, and what
@@ -297,6 +298,8 @@ final class DemuxRun: @unchecked Sendable {
             let goesOn = autoreleasepool { pumpPacket(&prepared, &state, ready: ready) }
             guard goesOn else { break }
         }
+        // Bytes that end within `soundLead` of the first picture still play.
+        if !isCancelled, !state.announced, state.startTime != nil, state.undecodable == nil { announce(prepared, &state, ready: ready) }
         return state.announced
     }
 
@@ -329,20 +332,20 @@ final class DemuxRun: @unchecked Sendable {
         } else if let codec = state.subtitleCodecs[packet.streamIndex] {
             cue(from: packet, codec: codec)
         }
-        // In MPEG-TS the first sound can follow the first keyframe.
-        let waited = state.startTime.map { CMTimeSubtract(packet.decodeTime, $0).seconds > 0.5 } ?? false
-        let playing = state.sound.flatMap { prepared.sounds[$0] }
-        let soundKnown = !waitsForSound || playing == nil || playing?.formatDescription != nil || waited
-        if !state.announced, let startTime = state.startTime, soundKnown {
-            state.announced = true
-            let interlaced = state.fields.map { $0.sawFields || $0.isInterlacedBySPS } ?? false
-            let start = describe(prepared, startTime: startTime, frameTimes: state.frameTimes, interlaced: interlaced)
-            state.rateKnown = state.rateKnown || start.frameRate != nil || prepared.video == nil
-            if let size = start.pictureSize { state.picture = (size, start.dynamicRange) }
-            state.soundChannels = start.soundChannels
-            ready(.success(start))
-        }
+        if !state.announced, state.startTime != nil, soundCaughtUp(packet, prepared, state) { announce(prepared, &state, ready: ready) }
         return true
+    }
+
+    /// Tells the engine the run started.
+    private func announce(_ prepared: Prepared, _ state: inout PumpState, ready: @Sendable (Result<DemuxStart, any Error>) -> Void) {
+        guard let startTime = state.startTime else { return }
+        state.announced = true
+        let interlaced = state.fields.map { $0.sawFields || $0.isInterlacedBySPS } ?? false
+        let start = describe(prepared, startTime: startTime, frameTimes: state.frameTimes, interlaced: interlaced)
+        state.rateKnown = state.rateKnown || start.frameRate != nil || prepared.video == nil
+        if let size = start.pictureSize { state.picture = (size, start.dynamicRange) }
+        state.soundChannels = start.soundChannels
+        ready(.success(start))
     }
 
     /// Sends the line in a subtitle packet. A line with no length in the
