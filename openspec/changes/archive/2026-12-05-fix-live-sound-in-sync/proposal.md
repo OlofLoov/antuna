@@ -32,6 +32,6 @@ None.
 ## Impact
 
 - Platforms: iPhone, iPad, Mac and Apple TV, which share the FFmpeg path.
-- Code: `DemuxRun` (`soundCaughtUp`, `announce`, `soundLead`, `soundWait`). A new fixture `sound-muxed-late.ts`, made from `channel.ts` by `scripts/delay-ts-pid.py`.
+- Code: `DemuxRun` (`announce`) and the new `DemuxRun+Start` (`soundCaughtUp`, `soundLead`, `soundWait`), `SampleFeed.lastPushed` for the test. A new fixture `sound-muxed-late.ts`, made from `channel.ts` by `scripts/delay-ts-pid.py`.
 - Channel switching: on a provider that sends from the live edge with sound muxed late, the first picture shows later by the time the sound takes to arrive, up to a second and a half. On a provider that sends a burst, nothing changes.
 - Depends on nothing open.
