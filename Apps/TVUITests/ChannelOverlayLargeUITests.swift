@@ -5,9 +5,10 @@ import XCTest
 /// on Home playlist, whose Ungrouped group, with a1 playing, sits at the
 /// bottom of the group column.
 extension ShellUITests {
-    func launchPlayingLarge() {
+    func launchPlayingLarge(environment: [String: String] = [:]) {
         app = XCUIApplication()
         app.launchArguments = ["-ui-testing-shell", "channels", "-ui-testing-large-catalogue"]
+        app.launchEnvironment.merge(environment) { $1 }
         app.launchInEnglish()
         expectEngine("playing loads=1 file=a1.ts")
         expectFocus("shell.picture")
@@ -107,5 +108,45 @@ extension ShellUITests {
         press(.right)
         expectFocusedRow("Channel l295,")
         expectEngine("playing loads=1 file=a1.ts")
+    }
+
+    /// Tunes channel l9296, 31 rows down Group 297, from the overlay.
+    func tuneFarDownGroup297() {
+        openOverlay()
+        press(.left)
+        expect(overlayGroup("Ungrouped"), "hasFocus == true")
+        press(.up, times: 4)
+        expect(overlayGroup("Group 297"), "hasFocus == true")
+        press(.right)
+        expectFocusedRow("Channel l296,")
+        pressDown(rows: 30, toChannel: 9296)
+        press(.select)
+        expectGone("overlay.root")
+        expectEngine("playing loads=2 file=l9296.ts")
+    }
+
+    // tv-channel-overlay/it-opens-where-the-user-left-off
+    // Focus lands on a row the lazy list has not built when the overlay opens.
+    func testTheOverlayReopensOnThePlayingChannelFarDownItsGroup() {
+        launchPlayingLarge()
+        tuneFarDownGroup297()
+        openOverlay()
+        expect(element("overlay.channelsHeader"), "label CONTAINS 'GROUP 297'")
+        expectFocusedRow("Channel l9296,")
+    }
+
+    // tv-channel-overlay/it-opens-where-the-user-left-off, playing channel not in the last group
+    // The overlay used to open Group 297 at its first row, with l9295 31 rows down another group.
+    func testTheOverlayOpensOnThePlayingChannelOutsideTheLastGroup() {
+        launchPlayingLarge(environment: ["UITESTING_RECENTS": "l9295"])
+        tuneFarDownGroup297()
+        expectGone("zapBar.bar", timeout: 10)
+        // Swipe left plays l9295 from Recents and leaves Group 297 the last group tuned from.
+        press(.left)
+        expectEngine("playing loads=3 file=l9295.ts")
+        expectGone("zapBar.bar", timeout: 10)
+        openOverlay()
+        expect(element("overlay.channelsHeader"), "label CONTAINS 'GROUP 296'")
+        expectFocusedRow("Channel l9295,")
     }
 }

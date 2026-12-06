@@ -113,7 +113,8 @@
         static let cabin = [channel("cabin-film", "Cabin Film", group: "Films", number: 5, catchUp: 7)]
 
         /// With this argument Home adds Harbour 1 to Harbour 600, numbered
-        /// from 1000, for Search's long lists (search/very-long-result-lists).
+        /// from 1000, for Search's long lists (search/very-long-result-lists)
+        /// and for Live's list of one large group (live-tv-on-iphone-ipad-mac/pick-a-group).
         static let manyChannelsArgument = "-ui-testing-many-channels"
         static var harbour: [Channel] {
             guard ProcessInfo.processInfo.arguments.contains(manyChannelsArgument) else { return [] }
@@ -224,7 +225,7 @@
                 if !isHome { cabinLoads += 1 }
                 switch scenario {
                 case .channels, .favorites, .waiting:
-                    return Playlist(channels: isHome ? home + manyGroups + UITestingGroups.adultChannels() : cabinChannels)
+                    return Playlist(channels: isHome ? home + harbour + manyGroups + UITestingGroups.adultChannels() : cabinChannels)
                 case .loading:
                     if !isHome { try await Task.sleep(for: .seconds(3600)) }
                     return Playlist(channels: home)

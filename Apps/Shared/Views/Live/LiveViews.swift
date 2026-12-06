@@ -212,8 +212,8 @@
     }
 
     /// The open group's channels in catalogue order, the playing one
-    /// highlighted (live-tv-on-iphone-ipad-mac/pick-a-group). Each row says
-    /// what is on now.
+    /// highlighted and centered when the list opens
+    /// (live-tv-on-iphone-ipad-mac/pick-a-group). Each row says what is on now.
     struct LiveChannelList: View {
         /// Called after a row is picked.
         var picked: () -> Void = {}
@@ -232,6 +232,8 @@
             } else {
                 ScrollViewReader { proxy in
                     list(rows)
+                        .onAppear { scrollToPlaying(proxy) }
+                        .onChange(of: live.group) { _, _ in scrollToPlaying(proxy) }
                         .onChange(of: cursor) { _, key in
                             if let key { proxy.scrollTo(key) }
                         }
@@ -243,6 +245,14 @@
                         }
                 }
             }
+        }
+
+        /// Opens the list on the playing channel when the group holds it.
+        /// The list built for a new group takes its rows on the next pass,
+        /// so the scroll waits for it.
+        private func scrollToPlaying(_ proxy: ScrollViewProxy) {
+            guard let key = live.playingRow else { return }
+            Task { proxy.scrollTo(key, anchor: .center) }
         }
 
         private func list(_ rows: [RowKey]) -> some View {

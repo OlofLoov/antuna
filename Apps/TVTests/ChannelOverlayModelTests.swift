@@ -38,13 +38,36 @@ import Testing
         #expect(model.group == .named(home, "Sport"))
     }
 
+    // The owner had to scroll down the last group's list to find the channel playing.
     @Test("tv-channel-overlay/it-opens-where-the-user-left-off the playing channel is not in the last group")
-    func opensOnTheFirstChannel() throws {
+    func opensOnThePlayingChannelInItsOwnGroup() throws {
         let all = catalogue()
         model.tuned(from: .named(home, "News"))
-        let target = model.open(all, playing: try tagged("s1", in: all))
+        let playing = try tagged("s2", in: all)
+        #expect(model.open(all, playing: playing) == .channel(try #require(RowKey(playing))))
+        #expect(model.group == .named(home, "Sport"))
+        #expect(model.lastTuned == .named(home, "News"), "the info bar and swipes keep the last group")
+    }
+
+    @Test("tv-channel-overlay/it-opens-where-the-user-left-off the playing channel far down a large group")
+    func farDownALargeGroup() throws {
+        let channels = Channel.tagged((0..<2000).map { channel("h\($0)", group: "Harbour") }, sourceID: home)
+        let large = Catalogue<Int>(channels: channels, groupOrder: [:], favorites: [])
+        let playing = try tagged("h1500", in: large)
+        model.tuned(from: .named(home, "Harbour"))
+        #expect(model.open(large, playing: playing) == .channel(try #require(RowKey(playing))))
+        #expect(model.entry(large, playing: playing) == RowKey(playing), "the list opens at the playing row")
+        model.tuned(from: .all)
+        #expect(model.open(large, playing: playing) == .channel(try #require(RowKey(playing))))
+        #expect(model.group == .all)
+    }
+
+    @Test("tv-channel-overlay/it-opens-where-the-user-left-off nothing playing opens the last group at its first channel")
+    func nothingPlaying() throws {
+        let all = catalogue()
+        model.tuned(from: .named(home, "News"))
+        #expect(model.open(all, playing: nil) == .channel(try #require(RowKey(try tagged("n1", in: all)))))
         #expect(model.group == .named(home, "News"))
-        #expect(target == .channel(try #require(RowKey(try tagged("n1", in: all)))))
     }
 
     @Test("tv-channel-overlay/it-opens-where-the-user-left-off a cold launch opens the playing channel's own group")

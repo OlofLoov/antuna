@@ -25,4 +25,12 @@ extension LiveModel {
         let fresh = names.filter(catalogue.rows(in: group), by: ChannelFilter(filter))
         if fresh != rows { rows = fresh }
     }
+
+    /// The row the open group's list opens at: the channel the list marks
+    /// as playing when the list shows it, else nil and the list opens at
+    /// its top (live-tv-on-iphone-ipad-mac/pick-a-group).
+    var playingRow: RowKey? {
+        guard let key = listedChannel.flatMap(RowKey.init), rows.contains(key) else { return nil }
+        return key
+    }
 }
