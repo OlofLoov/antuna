@@ -33,17 +33,26 @@
 
         /// Picks the group and the row to highlight when the overlay opens
         /// (tv-channel-overlay/it-opens-where-the-user-left-off): the last
-        /// tuned group, else the playing channel's own group, else All
-        /// channels; the playing channel in it, else its first channel. A
-        /// playing channel the catalogue no longer has opens All channels.
+        /// tuned group when it holds the playing channel, else the playing
+        /// channel's own group, else All channels, with the playing channel
+        /// highlighted. With nothing playing, the last tuned group or All
+        /// channels opens on its first channel. A playing channel the
+        /// catalogue no longer has opens All channels. The last tuned group
+        /// stays as it is.
         func open<Token>(_ catalogue: Catalogue<Token>, playing: Channel?) -> OverlayFocus {
-            let key = playing.flatMap(RowKey.init)
-            let playingIsListed = key.flatMap(catalogue.channel(for:)) != nil
-            var chosen = lastTuned ?? playing.flatMap(catalogue.sourceGroup(of:)) ?? .all
-            if playing != nil, !playingIsListed { chosen = .all }
+            var chosen: CatalogueGroup
+            if let playing {
+                let key = RowKey(playing)
+                let holds = { (group: CatalogueGroup) in
+                    key.map { catalogue.groups.contains(group) && catalogue.position(of: $0, in: group) != nil } ?? false
+                }
+                chosen = [lastTuned, catalogue.sourceGroup(of: playing)].compactMap(\.self).first(where: holds) ?? .all
+            } else {
+                chosen = lastTuned ?? .all
+            }
             if !catalogue.groups.contains(chosen) { chosen = .all }
             group = chosen
-            let target = highlight(in: catalogue, keeping: playingIsListed ? key : nil)
+            let target = highlight(in: catalogue, keeping: playing.flatMap(RowKey.init))
             highlighted = target.row
             return target
         }
