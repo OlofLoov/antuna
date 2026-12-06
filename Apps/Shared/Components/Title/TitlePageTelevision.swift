@@ -73,12 +73,15 @@
                     }
                     .background(Palette.ground)
                     .ignoresSafeArea()
-                    .defaultFocus($focused, .play)
+                    .defaultFocus($focused, firstFocus)
                     // More sits above Play and the focus engine picks it over the
                     // default when a long description is cut, so Play asks once.
+                    // Without a playable Play nothing would hold focus and Menu
+                    // would do nothing, so My list takes it
+                    // (title-detail-and-episode-picker/back-to-where-you-were).
                     .task {
                         await Task.yield()
-                        if page?.state.play.enabled ?? false { focused = .play }
+                        focused = firstFocus
                     }
                     // A series' Play waits for its episodes, and a disabled button
                     // cannot hold focus; once Play can play, focus moves to it.
@@ -86,6 +89,11 @@
                         if enabled { focused = .play }
                     }
                 }
+            }
+
+            /// Play when it can play, otherwise My list.
+            private var firstFocus: Part {
+                page?.state.play.enabled ?? false ? .play : .myList
             }
         }
     }

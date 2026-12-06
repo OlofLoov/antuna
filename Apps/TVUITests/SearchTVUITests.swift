@@ -181,6 +181,8 @@ final class SearchTVUITests: XCTestCase {
         XCTAssertTrue(element("title.name").waitForExistence(timeout: 10))
         XCTAssertFalse(element("shell.tab.search").exists, "the page hides the tab bar")
 
+        // Menu right away: the episodes failed, Play is off, and My list
+        // holds focus from the start so Menu reaches the page.
         press(.menu)
         expect(element("title.name"), "exists == false")
         expect(app.searchFields.firstMatch, "value BEGINSWITH 'long winter'")
