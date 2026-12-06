@@ -176,15 +176,21 @@ The system SHALL show on iPhone, and on iPad in a narrow Split View, the picture
 - **THEN** the group button sits right under the now-playing line, or under the picture area when nothing plays, and the channel list starts right under the button
 
 ### Requirement: Pick a group
-The system SHALL list the picked group's channels in order from the top, keep the playing channel playing and clear the filter. On iPad and Mac the list SHALL be headed by the group's name and count; on iPhone the group button SHALL open a Groups sheet with the built-in groups first, then every other group with its count and a checkmark on the open one. Empty Favorites SHALL say how to add a favorite.
+The system SHALL list the picked group's channels in order, opening on the playing channel when the group holds it and at the top otherwise, keep the playing channel playing and clear the filter. On iPad and Mac the list SHALL be headed by the group's name and count; on iPhone the group button SHALL open a Groups sheet with the built-in groups first, then every other group with its count and a checkmark on the open one. Empty Favorites SHALL say how to add a favorite.
 
 #### Scenario: Picking Sport
-- **GIVEN** a group "Sport" with 42 channels
+- **GIVEN** a group "Sport" with 42 channels, none of them playing
 - **WHEN** the user picks it in the sidebar, or in the Groups sheet on iPhone
 - **THEN** the list shows those 42 channels in the catalogue's order, scrolled to the first
 - **AND** the channel already playing keeps playing and the filter is cleared
 - **AND** on iPad and Mac the list's header reads "Sport" and "42 channels"
 - **AND** on iPhone the sheet closes and the group button reads "Sport" and 42
+
+#### Scenario: The playing channel far down the group
+- **GIVEN** a channel hundreds of rows down a group is playing, picked there or from Search
+- **WHEN** Live shows that group, after picking it or on coming back to Live
+- **THEN** the list opens with the playing channel in the middle, marked as playing
+- **AND** scrolling up and down from there shows the channels next to it
 
 #### Scenario: Opening the Groups sheet
 - **GIVEN** an iPhone with Live or the Guide open on Sport
