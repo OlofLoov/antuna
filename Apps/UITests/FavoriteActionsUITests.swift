@@ -32,6 +32,12 @@ final class FavoriteActionsUITests: XCTestCase {
         return item
     }
 
+    /// Waits up to five seconds for `element` to match `predicate`.
+    private func becomes(_ element: XCUIElement, _ predicate: String) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: predicate), object: element)
+        return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed
+    }
+
     /// Opens Favorites and checks whether News Two is listed in it.
     private func expectNewsTwoInFavorites(_ app: XCUIApplication, _ listed: Bool, file: StaticString = #filePath, line: UInt = #line) {
         app.pickGroup("browse.group.0")
@@ -86,10 +92,16 @@ final class FavoriteActionsUITests: XCTestCase {
         let channel = app.element("guide.channel.\(LiveUITests.home).1")
         XCTAssertTrue(channel.waitForExistence(timeout: 10), "the guide never listed News Two")
         channel.press(forDuration: 1.2)
-        menuItem(app, "guide.menu.favorite").tap()
+        let favorite = menuItem(app, "guide.menu.favorite")
+        favorite.tap()
         XCTAssertTrue(app.element("guide.root").exists, "the Guide stays open")
 
-        app.tabBars.buttons["Live"].tap()
+        // A tab tapped while the menu still fades out lands nowhere on a slow simulator.
+        XCTAssertTrue(favorite.waitForNonExistence(timeout: 5), "the menu stayed open")
+        let live = app.tabBars.buttons["Live"]
+        XCTAssertTrue(becomes(live, "isHittable == true"), "the Live tab cannot be tapped")
+        live.tap()
+        XCTAssertTrue(becomes(live, "isSelected == true"), "Live did not open")
         expectNewsTwoInFavorites(app, true)
     }
 

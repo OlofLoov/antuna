@@ -248,7 +248,11 @@ extension XCUIApplication {
             // The sheet opens at half height; the grabber grows it, then the list scrolls.
             let grabber = buttons["Sheet Grabber"]
             if !row.waitForExistence(timeout: 3), grabber.exists { grabber.tap() }
-            for _ in 0..<4 where !row.waitForExistence(timeout: 2) { element("browse.groups.sheet").swipeUp() }
+            // Stops at the row: a `where` clause would query it four times even once it shows.
+            for _ in 0..<4 {
+                if row.waitForExistence(timeout: 2) { break }
+                element("browse.groups.sheet").swipeUp()
+            }
             XCTAssertTrue(row.waitForExistence(timeout: 5), "no \(identifier) in the Groups sheet", file: file, line: line)
         }
         return row
