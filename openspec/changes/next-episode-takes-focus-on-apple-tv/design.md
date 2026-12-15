@@ -22,9 +22,14 @@ A slide while paused sets a target on the bar; select on the picture plays from 
 
 While the button has focus the picture is disabled (`pictureReachable`), as it was after a swipe down. Swipes left and right then find nothing to focus, and the remote's clicks and slides reach `TitleRemote` behind the layer, as they do for the card.
 
+### 4. Play now has its own focus value
+
+The button and Play now used to share `TitlePanelFocus.nextEpisode`. With the button holding focus when the card replaces it, setting the same value again changes nothing, and focus is left to whatever SwiftUI does with the removed view. Play now gets `.playNow`, so the card's appearance is a real focus change, as it was when focus came from the picture.
+
 ## Identifiers
 
 - `TitleRemoteMoves.takesFocus(focus:buttonShows:declined:scrubbing:)`
 - `TitleRemoteMoves.selectPlaysNext(scrubbing:)`
+- `TitlePanelFocus.playNow`
 - `TitleRemoteLayer.declined`, true once the viewer moved focus off the button while it shows
 - Tests: `TitleRemoteMovesTests`, `ShelfTVUITests.testTheNextEpisodeButtonTakesFocusAndSelectPlaysIt`, `ShelfTVUITests.testBackLeavesTheButtonAndTheCardTakesFocus`

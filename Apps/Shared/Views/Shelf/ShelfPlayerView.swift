@@ -69,31 +69,15 @@ struct ShelfPlayerView: View {
     }
 }
 
-extension ShelfPlayback.UpNextShown {
-    /// The card's words, nil while only the button shows.
-    var card: NextEpisode.Content? {
-        guard let heading = UpNextText.heading(offer) else { return nil }
-        return NextEpisode.Content(
-            title: UpNextText.title(episode), heading: heading, spoken: UpNextText.spoken(episode, offer: offer),
-            picture: episode.thumbnailURL, number: episode.number)
-    }
-
-    var isButton: Bool { offer == .button }
-
-    var isAsking: Bool { offer == .asking }
-
-    /// Play now, or Keep watching for "Still watching?".
-    var primary: String { isAsking ? UpNextText.keepWatching() : UpNextText.playNow() }
-}
-
 #if os(tvOS)
     /// The Siri Remote over the playing title. The picture takes focus so
     /// select, Menu and play/pause reach it; the panel takes focus while
     /// open. Select and play/pause play and pause, or play from the target
     /// of a slide or a scan. Holding left or right starts a scan, and clicks
     /// while it runs change its speed. Menu puts a target back, goes back to
-    /// where a scan began, or closes the title. Down
-    /// reaches the Next episode button while it shows, then the bar's Audio
+    /// where a scan began, or closes the title. The Next episode button
+    /// takes focus from the picture when it shows, so select plays the next
+    /// episode. Down reaches it while it shows, then the bar's Audio
     /// and Subtitles button, which opens the panel on Subtitles. Holding
     /// select opens it on Audio. A hint layer for the remote goes between
     /// the bar and the panel.
@@ -108,6 +92,10 @@ extension ShelfPlayback.UpNextShown {
         @State private var tracksReachable = false
         /// False while the Next episode button or the bar's button has focus.
         @State private var pictureReachable = true
+        /// True once the viewer moved focus off the Next episode button
+        /// with Back, up or down. It then does not take focus again until it
+        /// goes and comes back.
+        @State private var declined = false
         @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
         @Environment(\.locale) private var locale
         @Environment(\.layoutDirection) private var direction
@@ -116,6 +104,8 @@ extension ShelfPlayback.UpNextShown {
             let panel = playback.tracks?.panel
             let upNext = panel == nil ? transport.upNext(playback.upNext) : nil
             let card = transport.isScrubbing ? nil : upNext?.card
+            let takesFocus = TitleRemoteMoves.takesFocus(
+                focus: focus, buttonShows: upNext?.isButton == true, declined: declined, scrubbing: transport.isScrubbing)
             ZStack {
                 HoldButton(click: transport.select, hold: { openPanel(on: .audio) }) {
                     Color.clear
@@ -186,29 +176,37 @@ extension ShelfPlayback.UpNextShown {
             }
             .onChange(of: focus) { _, new in
                 if new != .tracks { tracksReachable = false }
-                if new == .tracks || new == .nextEpisode { pictureReachable = false }
+                if new == .tracks || new == .nextEpisode || new == .playNow { pictureReachable = false }
             }
             // The card takes focus on Play now; when it or the button goes,
             // focus goes back to the picture.
             .onChange(of: card != nil) { _, shows in
                 if shows {
-                    focus = .nextEpisode
-                } else if focus == .nextEpisode, upNext?.isButton != true {
+                    focus = .playNow
+                } else if focus == .playNow {
                     backToPicture()
                 }
             }
             .onChange(of: upNext == nil) { _, gone in
-                if gone, focus == .nextEpisode { backToPicture() }
+                if gone, focus == .nextEpisode || focus == .playNow { backToPicture() }
+            }
+            // The button takes focus when it shows, so select plays the next
+            // episode (up-next/up-next-on-the-siri-remote).
+            .task(id: takesFocus) {
+                if takesFocus { focus = .nextEpisode }
+            }
+            .onChange(of: playback.upNext?.isButton == true) { _, button in
+                if !button { declined = false }
             }
         }
 
-        /// The button in the last 30 seconds, the card in the last 15.
+        /// The button in the last minute, the card in the last 15 seconds.
         @ViewBuilder
         private func nextEpisode(_ upNext: ShelfPlayback.UpNextShown, card: NextEpisode.Content?) -> some View {
             if let card {
                 NextEpisode.Card(content: card) {
                     NextEpisode.PlayNow(title: upNext.primary) { playback.playNext() }
-                        .focused($focus, equals: .nextEpisode)
+                        .focused($focus, equals: .playNow)
                 }
                 .controlHints(.upNext(asking: upNext.isAsking))
                 .onExitCommand {
@@ -217,12 +215,24 @@ extension ShelfPlayback.UpNextShown {
                 }
                 .onPlayPauseCommand { transport.playPause() }
             } else if upNext.isButton {
-                NextEpisode.Button { playback.playNext() }
-                    .focused($focus, equals: .nextEpisode)
-                    .controlHints(.nextEpisodeButton)
-                    .onExitCommand { backToPicture() }
-                    .onPlayPauseCommand { transport.playPause() }
-                    .onMoveCommand { move($0, nextEpisode: true) }
+                // With a slide's target on the bar, select and Back act on
+                // the target as they do on the picture.
+                NextEpisode.Button {
+                    if TitleRemoteMoves.selectPlaysNext(scrubbing: transport.isScrubbing) {
+                        playback.playNext()
+                    } else {
+                        transport.select()
+                    }
+                }
+                .focused($focus, equals: .nextEpisode)
+                .controlHints(transport.isScrubbing ? .titlePlayer(scrubbing: true, nextEpisode: true) : .nextEpisodeButton)
+                .onExitCommand {
+                    if transport.isScrubbing { return transport.cancelScrub() }
+                    declined = true
+                    backToPicture()
+                }
+                .onPlayPauseCommand { transport.select() }
+                .onMoveCommand { move($0, nextEpisode: true) }
             }
         }
 
@@ -257,6 +267,7 @@ extension ShelfPlayback.UpNextShown {
             default:
                 return
             }
+            if focus == .nextEpisode, next != nil, next != .nextEpisode { declined = true }
             if next == .tracks {
                 tracksReachable = true
             } else if next == .picture {
@@ -408,7 +419,7 @@ extension ShelfPlayback.UpNextShown {
             .accessibilityIdentifier("\(kind).player.close")
         }
 
-        /// The button in the last 30 seconds, the card with Play now and
+        /// The button in the last minute, the card with Play now and
         /// Cancel in the last 15 (up-next/up-next-counts-down).
         @ViewBuilder
         private func nextEpisode(_ upNext: ShelfPlayback.UpNextShown) -> some View {
