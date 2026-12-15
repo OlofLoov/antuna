@@ -61,9 +61,11 @@ extension ShelfTVUITests {
         press(.select)
         expect(element("shelf.debug.engine"), "value BEGINSWITH 'playing '")
         XCTAssertTrue(element("upNext.button").waitForExistence(timeout: 5))
-
-        press(.down)
         expectFocus("upNext.button")
+        // Paused, the card never replaces the button mid-test.
+        press(.playPause)
+        expect(element("shelf.debug.engine"), "value BEGINSWITH 'paused '")
+
         press(.down)
         expectFocus("title.transport.tracks")
         press(.up)

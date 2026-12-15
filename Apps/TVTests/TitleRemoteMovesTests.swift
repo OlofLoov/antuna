@@ -26,6 +26,28 @@ struct TitleRemoteMovesTests {
         #expect(TitleRemoteMoves.up(from: .nextEpisode, nextEpisode: true) == .picture)
     }
 
+    @Test("up-next/up-next-on-the-siri-remote the Next episode button takes focus from the picture when it shows")
+    func buttonTakesFocus() {
+        #expect(TitleRemoteMoves.takesFocus(focus: .picture, buttonShows: true, declined: false, scrubbing: false))
+        #expect(!TitleRemoteMoves.takesFocus(focus: .picture, buttonShows: false, declined: false, scrubbing: false))
+        #expect(!TitleRemoteMoves.takesFocus(focus: .nextEpisode, buttonShows: true, declined: false, scrubbing: false))
+    }
+
+    @Test("up-next/up-next-on-the-siri-remote the button leaves focus on the bar, the panel and the picture after Back")
+    func buttonLeavesFocusAlone() {
+        #expect(!TitleRemoteMoves.takesFocus(focus: .tracks, buttonShows: true, declined: false, scrubbing: false))
+        #expect(!TitleRemoteMoves.takesFocus(focus: .segment(.subtitles), buttonShows: true, declined: false, scrubbing: false))
+        #expect(!TitleRemoteMoves.takesFocus(focus: nil, buttonShows: true, declined: false, scrubbing: false))
+        #expect(!TitleRemoteMoves.takesFocus(focus: .picture, buttonShows: true, declined: true, scrubbing: false))
+    }
+
+    @Test("up-next/up-next-on-the-siri-remote select with a slide's target plays from the target")
+    func slideTarget() {
+        #expect(!TitleRemoteMoves.takesFocus(focus: .picture, buttonShows: true, declined: false, scrubbing: true))
+        #expect(!TitleRemoteMoves.selectPlaysNext(scrubbing: true))
+        #expect(TitleRemoteMoves.selectPlaysNext(scrubbing: false))
+    }
+
     @Test("player-controls-and-playback-errors/audio-and-subtitles-from-the-bar-on-apple-tv the panel keeps its own moves")
     func panel() {
         #expect(TitleRemoteMoves.down(from: .segment(.audio), nextEpisode: false, hasChoices: true) == nil)
