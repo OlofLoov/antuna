@@ -8292,10 +8292,10 @@
     },
     "Change speed" : {
       "localizations" : {
-        "sv" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ändra hastighet"
+            "value" : "تغيير السرعة"
           }
         },
         "de" : {
@@ -8322,10 +8322,10 @@
             "value" : "Mudar a velocidade"
           }
         },
-        "ar" : {
+        "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تغيير السرعة"
+            "value" : "Ändra hastighet"
           }
         }
       }
@@ -9092,6 +9092,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anslut till internet och försök igen. Uppspelningen fortsätter automatiskt när anslutningen är tillbaka."
+          }
+        }
+      }
+    },
+    "Connection lost. Reconnecting…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقطع الاتصال. جارٍ إعادة الاتصال…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindung unterbrochen. Wird neu verbunden …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se perdió la conexión. Reconectando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion perdue. Reconnexion…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conexão perdida. Reconectando…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anslutningen bröts. Ansluter igen…"
           }
         }
       }
@@ -10624,10 +10664,10 @@
     },
     "Fast Forward" : {
       "localizations" : {
-        "sv" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Snabbspola framåt"
+            "value" : "تقديم سريع"
           }
         },
         "de" : {
@@ -10654,20 +10694,20 @@
             "value" : "Avanço rápido"
           }
         },
-        "ar" : {
+        "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تقديم سريع"
+            "value" : "Snabbspola framåt"
           }
         }
       }
     },
     "Fast-forward or rewind" : {
       "localizations" : {
-        "sv" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Snabbspola framåt eller bakåt"
+            "value" : "تقديم أو ترجيع سريع"
           }
         },
         "de" : {
@@ -10694,47 +10734,53 @@
             "value" : "Avanço ou retrocesso rápido"
           }
         },
-        "ar" : {
+        "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تقديم أو ترجيع سريع"
+            "value" : "Snabbspola framåt eller bakåt"
           }
         }
       }
     },
     "Fast-forwarding at %lld times speed" : {
       "localizations" : {
-        "en" : {
+        "ar" : {
           "variations" : {
             "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تقديم سريع بسرعة × %lld"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تقديم سريع بسرعة × %lld"
+                }
+              },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Fast-forwarding at %lld times speed"
+                  "value" : "تقديم سريع بسرعة × %lld"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Fast-forwarding at %lld times speed"
-                }
-              }
-            }
-          }
-        },
-        "sv" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Snabbspolar framåt med %lld gångers hastighet"
+                  "value" : "تقديم سريع بسرعة × %lld"
                 }
               },
-              "other" : {
+              "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Snabbspolar framåt med %lld gångers hastighet"
+                  "value" : "تقديم سريع بسرعة × %lld"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تقديم سريع بسرعة × %lld"
                 }
               }
             }
@@ -10753,6 +10799,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Vorspulen mit %lld-facher Geschwindigkeit"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Fast-forwarding at %lld times speed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Fast-forwarding at %lld times speed"
                 }
               }
             }
@@ -10812,43 +10876,19 @@
             }
           }
         },
-        "ar" : {
+        "sv" : {
           "variations" : {
             "plural" : {
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "تقديم سريع بسرعة × %lld"
-                }
-              },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "تقديم سريع بسرعة × %lld"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "تقديم سريع بسرعة × %lld"
-                }
-              },
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "تقديم سريع بسرعة × %lld"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "تقديم سريع بسرعة × %lld"
+                  "value" : "Snabbspolar framåt med %lld gångers hastighet"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "تقديم سريع بسرعة × %lld"
+                  "value" : "Snabbspolar framåt med %lld gångers hastighet"
                 }
               }
             }
@@ -12726,10 +12766,10 @@
     },
     "Hold left or right" : {
       "localizations" : {
-        "sv" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Håll ned vänster eller höger"
+            "value" : "اضغط مطولًا يسارًا أو يمينًا"
           }
         },
         "de" : {
@@ -12756,10 +12796,10 @@
             "value" : "Segurar à esquerda ou à direita"
           }
         },
-        "ar" : {
+        "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اضغط مطولًا يسارًا أو يمينًا"
+            "value" : "Håll ned vänster eller höger"
           }
         }
       }
@@ -18022,52 +18062,6 @@
         }
       }
     },
-    "Reconnecting… attempt %lld of %lld" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "جارٍ إعادة الاتصال… المحاولة %1$lld من %2$lld"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird neu verbunden … Versuch %1$lld von %2$lld"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Reconnecting… attempt %1$lld of %2$lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reconectando… intento %1$lld de %2$lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reconnexion… essai %1$lld sur %2$lld"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reconectando… tentativa %1$lld de %2$lld"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ansluter igen… försök %1$lld av %2$lld"
-          }
-        }
-      }
-    },
     "Refreshed %@" : {
       "localizations" : {
         "ar" : {
@@ -18830,10 +18824,10 @@
     },
     "Rewind" : {
       "localizations" : {
-        "sv" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Snabbspola bakåt"
+            "value" : "ترجيع سريع"
           }
         },
         "de" : {
@@ -18860,10 +18854,10 @@
             "value" : "Retrocesso rápido"
           }
         },
-        "ar" : {
+        "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ترجيع سريع"
+            "value" : "Snabbspola bakåt"
           }
         }
       }
@@ -18990,37 +18984,43 @@
     },
     "Rewinding at %lld times speed" : {
       "localizations" : {
-        "en" : {
+        "ar" : {
           "variations" : {
             "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ترجيع سريع بسرعة × %lld"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ترجيع سريع بسرعة × %lld"
+                }
+              },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Rewinding at %lld times speed"
+                  "value" : "ترجيع سريع بسرعة × %lld"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Rewinding at %lld times speed"
-                }
-              }
-            }
-          }
-        },
-        "sv" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Snabbspolar bakåt med %lld gångers hastighet"
+                  "value" : "ترجيع سريع بسرعة × %lld"
                 }
               },
-              "other" : {
+              "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Snabbspolar bakåt med %lld gångers hastighet"
+                  "value" : "ترجيع سريع بسرعة × %lld"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ترجيع سريع بسرعة × %lld"
                 }
               }
             }
@@ -19039,6 +19039,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Zurückspulen mit %lld-facher Geschwindigkeit"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Rewinding at %lld times speed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Rewinding at %lld times speed"
                 }
               }
             }
@@ -19098,43 +19116,19 @@
             }
           }
         },
-        "ar" : {
+        "sv" : {
           "variations" : {
             "plural" : {
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "ترجيع سريع بسرعة × %lld"
-                }
-              },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "ترجيع سريع بسرعة × %lld"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "ترجيع سريع بسرعة × %lld"
-                }
-              },
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "ترجيع سريع بسرعة × %lld"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "ترجيع سريع بسرعة × %lld"
+                  "value" : "Snabbspolar bakåt med %lld gångers hastighet"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "ترجيع سريع بسرعة × %lld"
+                  "value" : "Snabbspolar bakåt med %lld gångers hastighet"
                 }
               }
             }

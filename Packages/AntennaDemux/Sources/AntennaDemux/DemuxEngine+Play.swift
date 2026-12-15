@@ -65,6 +65,7 @@ extension DemuxEngine {
         reopensOnPlay = false
         wantsPlay = true
         resumeAfter = nil
+        filmResume = nil
         budget = ReconnectBudget(refusalsAreFinal: refusalsAreFinal)
         set(.loading)
         do {

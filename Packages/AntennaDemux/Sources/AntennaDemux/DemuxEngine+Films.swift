@@ -25,6 +25,7 @@ extension DemuxEngine {
         let playing = state == .playing || state == .buffering
         let origin = start.origin
         resumeAfter = nil
+        filmResume = nil
         release()
         if playing { set(.buffering) }
         var options = request.options

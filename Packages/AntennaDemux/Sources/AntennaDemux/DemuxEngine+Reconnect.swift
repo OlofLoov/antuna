@@ -22,6 +22,7 @@ extension DemuxEngine {
         }
         log("demux reconnect \(next.attempt)/\(budget.maxAttempts) \(redacted(request.url)) \(failure)")
         if let shown = shownStreamTime() { resumeAfter = isLive ? shown : nil }
+        if !isLive, let time = shownFilmTime() { filmResume = time }
         generation += 1
         let mine = generation
         release()
@@ -39,8 +40,25 @@ extension DemuxEngine {
 
     func reopen(generation mine: Int) async {
         guard generation == mine, let request else { return }
+        // A film opens again at the time it dropped, not the one it was
+        // loaded at (playback-engine/a-dropped-channel-reconnects).
+        var options = request.options
+        var origin: CMTime?
+        if !isLive, let filmResume, let start = lastStart, start.canSeek {
+            options.startPosition = filmResume
+            origin = start.origin
+        }
         do {
-            try await openAtSavedTime(request.url, options: request.options, resumeAfter: isLive ? resumeAfter : nil, generation: mine)
+            if origin != nil {
+                try await open(request.url, options: options, origin: origin, generation: mine)
+            } else {
+                try await openAtSavedTime(request.url, options: options, resumeAfter: isLive ? resumeAfter : nil, generation: mine)
+            }
+        } catch is PastTheLastPicture {
+            // A drop after the film's last picture ends the film.
+            guard generation == mine else { return }
+            release()
+            set(.ended)
         } catch let failure as PlaybackFailure {
             guard generation == mine else { return }
             // A provider with nothing past the moment shown, as one that
@@ -51,6 +69,19 @@ extension DemuxEngine {
         } catch {
             return
         }
+    }
+
+    /// The film time on screen, counted from the film's start as the
+    /// position is. Nil before a start.
+    func shownFilmTime() -> Duration? {
+        guard let current, let start = current.start else { return nil }
+        let video = current.videoFeed.lastEnqueued
+        let last = video.isValid ? video : current.audioFeed.lastEnqueued
+        let clock = synchronizer.currentTime()
+        guard last.isNumeric, clock.isNumeric else { return nil }
+        let elapsed = CMTimeSubtract(min(clock, last), start.origin)
+        guard elapsed.isNumeric else { return nil }
+        return .seconds(max(0, elapsed.seconds))
     }
 
     /// The moment on screen in the stream's own times: the clock, or the

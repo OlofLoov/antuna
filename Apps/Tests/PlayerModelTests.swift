@@ -102,17 +102,23 @@ import Testing
 
     // MARK: Reconnecting
 
-    @Test("player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting the count replaces the spinner")
-    func reconnectCount() async {
+    static let reconnectLine = PlayerWaiting.reconnecting(caption: "Connection lost. Reconnecting…")
+
+    @Test(
+        "player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting spinner at once, line after 3 s, no count"
+    )
+    func reconnectLine() async {
         tune()
         await send(.playing)
-        await send(.reconnecting(attempt: 1, of: 3))
-        #expect(player.waiting == .reconnecting(caption: "Reconnecting… attempt 1 of 3"))
-        await clock.advance(by: .seconds(30))
-        #expect(player.waiting == .reconnecting(caption: "Reconnecting… attempt 1 of 3"), "no spinner or slow line over it")
+        await send(.reconnecting(attempt: 1, of: 8))
+        #expect(player.waiting == .spinner, "the spinner shows over the held picture at once")
+        await clock.advance(by: .milliseconds(2900))
+        #expect(player.waiting == .spinner)
+        await clock.advance(by: .milliseconds(100))
+        #expect(player.waiting == Self.reconnectLine)
 
-        await send(.reconnecting(attempt: 2, of: 3))
-        #expect(player.waiting == .reconnecting(caption: "Reconnecting… attempt 2 of 3"))
+        await send(.reconnecting(attempt: 2, of: 8))
+        #expect(player.waiting == Self.reconnectLine, "a later attempt changes nothing on screen")
         #expect(player.failure == nil, "no error while it reconnects")
 
         await send(.playing)
@@ -120,11 +126,61 @@ import Testing
         #expect(player.failure == nil)
     }
 
+    /// The engine goes from reconnecting to buffering when a new connection
+    /// shows its first picture and waits for more. The reconnect line
+    /// stayed only until then, and the bare spinner took its place.
+    @Test(
+        "player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting buffering between attempts keeps the line"
+    )
+    func bufferingBetweenAttempts() async {
+        tune()
+        await send(.playing)
+        await send(.reconnecting(attempt: 1, of: 8))
+        await clock.advance(by: .seconds(3))
+        await send(.buffering)
+        #expect(player.waiting == Self.reconnectLine)
+        await clock.advance(by: .seconds(30))
+        #expect(player.waiting == Self.reconnectLine, "the slow line never replaces it")
+        await send(.loading)
+        await send(.reconnecting(attempt: 2, of: 8))
+        #expect(player.waiting == Self.reconnectLine)
+    }
+
+    @Test(
+        "player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting a drop after a slow stall shows it at once"
+    )
+    func dropAfterSlowStall() async {
+        tune()
+        await send(.playing)
+        await send(.buffering)
+        await clock.advance(by: .milliseconds(500))
+        await clock.advance(by: .seconds(10))
+        #expect(player.waiting == .slow(caption: "Still buffering. Acme TV is sending data slowly."))
+        await send(.reconnecting(attempt: 1, of: 8))
+        #expect(player.waiting == Self.reconnectLine)
+    }
+
+    @Test("player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting a quick reconnect never shows the line")
+    func quickReconnect() async {
+        tune()
+        await send(.playing)
+        await send(.reconnecting(attempt: 1, of: 8))
+        await clock.advance(by: .seconds(1))
+        await send(.playing)
+        await clock.advance(by: .seconds(10))
+        #expect(player.waiting == nil)
+
+        await send(.buffering)
+        await clock.advance(by: .milliseconds(500))
+        #expect(player.waiting == .spinner, "a later stall waits as before")
+    }
+
     @Test("player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting the error shows when the engine gives up")
     func givingUp() async {
         tune()
         await send(.playing)
-        await send(.reconnecting(attempt: 3, of: 3))
+        await send(.reconnecting(attempt: 3, of: 8))
+        await clock.advance(by: .seconds(3))
         await send(.failed(.stoppedSendingData))
 
         #expect(player.waiting == nil)
@@ -226,6 +282,7 @@ import Testing
             await clock.advance(by: .seconds(11))
             strings += [player.waiting?.caption].compactMap(\.self)
             await send(.reconnecting(attempt: 1, of: 3))
+            await clock.advance(by: .seconds(3))
             strings += [player.waiting?.caption].compactMap(\.self)
             await send(.failed(reason))
             strings += [player.message?.title, player.message?.explanation].compactMap(\.self)

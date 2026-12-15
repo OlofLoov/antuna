@@ -109,6 +109,9 @@ public final class DemuxEngine: PlaybackEngine {
     /// The last moment a live stream showed before it dropped, in the
     /// stream's own times, kept over the reconnect attempts.
     var resumeAfter: CMTime?
+    /// The film time on screen when a film dropped, kept over the
+    /// reconnect attempts, which open the film there.
+    var filmResume: Duration?
     /// A busy server and server errors fail at once instead of being tried
     /// again, while another multi-view tile plays from the same source.
     public var refusalsAreFinal = false {
@@ -200,6 +203,7 @@ public final class DemuxEngine: PlaybackEngine {
         hasPlayed = false
         reopensOnPlay = false
         resumeAfter = nil
+        filmResume = nil
         budget = ReconnectBudget(refusalsAreFinal: refusalsAreFinal)
         keepOrRetireTimeshift(for: url, options: options)
         set(.loading)
