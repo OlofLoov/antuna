@@ -232,12 +232,24 @@ import Testing
         }
     }
 
+    @Test("player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting the reconnect line in each language")
+    func reconnectLine() {
+        let expected = [
+            "en_US": "Connection lost. Reconnecting…", "sv": "Anslutningen bröts. Ansluter igen…",
+            "de": "Verbindung unterbrochen. Wird neu verbunden …", "es": "Se perdió la conexión. Reconectando…",
+            "fr": "Connexion perdue. Reconnexion…", "pt_BR": "Conexão perdida. Reconectando…", "ar": "انقطع الاتصال. جارٍ إعادة الاتصال…",
+        ]
+        for (identifier, text) in expected {
+            #expect(PlayerStatusText.reconnecting(Locale(identifier: identifier)) == text, "\(identifier)")
+        }
+    }
+
     @Test("player-controls-and-playback-errors/error-messages-for-each-reason no secrets anywhere")
     func noSecrets() {
         let url = URL(string: "https://olof77:hunter2pw@panel.acme-iptv.example:8443/live/olof77/hunter2pw/12345.ts?token=abc987")!
         let secrets = [url.absoluteString, "panel.acme-iptv.example", "acme-iptv", "olof77", "hunter2pw", "12345", "abc987"]
         var strings: [String] = [
-            PlayerStatusText.slowSource("Acme TV", locale: .english), PlayerStatusText.reconnecting(attempt: 2, of: 8, locale: .english),
+            PlayerStatusText.slowSource("Acme TV", locale: .english), PlayerStatusText.reconnecting(.english),
             PlayerStatusText.attempted(source: "Acme TV", at: "21:34", locale: .english), PlayerStatusText.changeChannelHint(.english),
         ]
         for reason in Self.reasons {

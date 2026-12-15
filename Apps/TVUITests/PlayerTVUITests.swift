@@ -35,11 +35,11 @@ final class PlayerTVUITests: XCTestCase {
     }
 
     // player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting
-    func testADroppedStreamShowsTheReconnectCount() {
+    func testADroppedStreamShowsTheSpinnerThenTheReconnectLine() {
         launch("reconnect")
-        let reconnecting = element("player.reconnecting")
-        XCTAssertTrue(reconnecting.waitForExistence(timeout: 15), "no reconnect count")
-        XCTAssertEqual(reconnecting.label, "Reconnecting… attempt 2 of 3")
-        XCTAssertFalse(element("player.buffering").exists, "the count shows in place of the spinner")
+        let caption = element("player.buffering.caption")
+        XCTAssertTrue(caption.waitForExistence(timeout: 20), "no reconnect line")
+        XCTAssertEqual(caption.label, "Connection lost. Reconnecting…")
+        XCTAssertTrue(element("player.buffering").exists, "the line shows under the spinner")
     }
 }

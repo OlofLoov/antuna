@@ -1,6 +1,6 @@
 import XCTest
 
-/// The spinner, the slow-source line and the reconnect count over the
+/// The spinner, the slow-source line and the reconnect line over the
 /// in-place player on iPhone (player-controls-and-playback-errors
 /// capability), on the scripted launch of `LiveUITests` with
 /// `UITESTING_PLAYBACK` picking how the engine plays.
@@ -54,11 +54,11 @@ final class PlayerStatusUITests: XCTestCase {
     }
 
     // player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting
-    func testADroppedStreamShowsTheReconnectCount() throws {
+    func testADroppedStreamShowsTheSpinnerThenTheReconnectLine() throws {
         let app = try launch("reconnect")
-        let reconnecting = app.element("player.reconnecting")
-        XCTAssertTrue(reconnecting.waitForExistence(timeout: 10), "no reconnect count")
-        XCTAssertEqual(reconnecting.label, "Reconnecting… attempt 2 of 3")
-        XCTAssertFalse(app.element("player.buffering").exists, "the count shows in place of the spinner")
+        let caption = app.element("player.buffering.caption")
+        XCTAssertTrue(caption.waitForExistence(timeout: 15), "no reconnect line")
+        XCTAssertEqual(caption.label, "Connection lost. Reconnecting…")
+        XCTAssertTrue(app.element("player.buffering").exists, "the line shows under the spinner")
     }
 }

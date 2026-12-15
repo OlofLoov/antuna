@@ -126,6 +126,32 @@ private actor Attempts {
         #expect(budget.dropped(.timedOut, at: start + .seconds(91))?.attempt == 1)
     }
 
+    /// Each attempt on a dead connection waits out the 8 second connect
+    /// timeout, so 8 attempts took over two minutes before the error.
+    @Test("playback-engine/a-dropped-channel-reconnects a minute with no play after a drop fails with the last reason")
+    func givesUpAfterAMinute() {
+        var budget = ReconnectBudget()
+        var now = start
+        var attempts: [Int] = []
+        while let next = budget.dropped(.timedOut, at: now) {
+            attempts.append(next.attempt)
+            now += next.delay + PlaybackNetwork.connectTimeout
+        }
+        #expect(attempts.count < 8)
+        #expect(now - start >= RetryPolicy.reconnectWindow)
+        #expect(now - start < RetryPolicy.reconnectWindow + .seconds(20))
+    }
+
+    @Test("playback-engine/a-dropped-channel-reconnects play between drops starts the minute over")
+    func playStartsTheWindowOver() {
+        var budget = ReconnectBudget()
+        #expect(budget.dropped(.timedOut, at: start)?.attempt == 1)
+        budget.playing(at: start + .seconds(5))
+        #expect(budget.dropped(.timedOut, at: start + .seconds(50))?.attempt == 2)
+        #expect(budget.dropped(.timedOut, at: start + .seconds(100))?.attempt == 3)
+        #expect(budget.dropped(.timedOut, at: start + .seconds(110)) == nil)
+    }
+
     @Test(
         "playback-engine/a-dropped-channel-reconnects losing the internet and server trouble are retried",
         arguments: [PlaybackFailure.offline, .unreachable, .timedOut, .stoppedSendingData, .serverBusy, .serverError])
@@ -145,6 +171,7 @@ private actor Attempts {
     @Test func stallBudgetAndSteadyPlayAreTheDesignNumbers() {
         #expect(RetryPolicy.stallBudget == .seconds(10))
         #expect(RetryPolicy.steadyPlay == .seconds(60))
+        #expect(RetryPolicy.reconnectWindow == .seconds(60))
         #expect(PlaybackNetwork.connectTimeout == .seconds(8))
     }
 }

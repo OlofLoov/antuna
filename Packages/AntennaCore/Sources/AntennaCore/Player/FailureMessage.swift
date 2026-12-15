@@ -130,10 +130,10 @@ public enum PlayerStatusText {
         return words("Still buffering. \(words.source(source)) is sending data slowly.")
     }
 
-    /// Shown in place of the spinner while the engine reconnects.
-    public static func reconnecting(attempt: Int, of total: Int, locale: Locale = .autoupdatingCurrent) -> String {
-        let words = Words(locale)
-        return words("Reconnecting… attempt \(attempt) of \(total)")
+    /// Shown under the spinner once a dropped stream has been reconnecting
+    /// for a few seconds.
+    public static func reconnecting(_ locale: Locale = .autoupdatingCurrent) -> String {
+        Words(locale)("Connection lost. Reconnecting…")
     }
 
     /// The Apple TV error's source line. `time` is the attempt's time as the

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// What the player draws over or in place of the picture while it waits or
-/// after it failed (`TV-Player-Buffering`, `TV-Player-Error` and the
-/// iPhone and iPad error boards).
+/// after it failed (`TV-Player-Buffering`, `TV-Player-Reconnecting`,
+/// `TV-Player-Error` and the iPhone and iPad error boards).
 enum PlayerStatus {
     /// Sizes that differ between the Apple TV screen and the smaller players.
     struct Metrics: Equatable, Sendable {
@@ -17,9 +17,10 @@ enum PlayerStatus {
         static let compact = Metrics(ring: 32, stroke: 3, gap: 10, caption: .footnote)
     }
 
-    /// The indeterminate ring over the picture, with the slow-source line
-    /// under it once there is one
-    /// (player-controls-and-playback-errors/a-spinner-while-waiting-and-a-reason-if-it-is-slow).
+    /// The indeterminate ring over the picture, with the slow-source or
+    /// reconnect line under it once there is one
+    /// (player-controls-and-playback-errors/a-spinner-while-waiting-and-a-reason-if-it-is-slow,
+    /// player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting).
     struct Waiting: View {
         /// The line under the ring, nil for the ring alone.
         let caption: String?
@@ -38,19 +39,6 @@ enum PlayerStatus {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("player.buffering")
             .task { AccessibilityNotification.Announcement(Words(locale)("Buffering")).post() }
-        }
-    }
-
-    /// "Reconnecting… attempt 2 of 3" where the ring was, in the caption's
-    /// place and style (player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting).
-    struct Reconnecting: View {
-        let caption: String
-
-        var body: some View {
-            Caption(text: caption)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .allowsHitTesting(false)
-                .accessibilityIdentifier("player.reconnecting")
         }
     }
 
@@ -111,8 +99,14 @@ extension EnvironmentValues {
         .environment(\.playerStatusMetrics, .television)
 }
 
+#Preview("Reconnecting, Apple TV", traits: .fixedLayout(width: 1920, height: 1080)) {
+    PlayerStatus.Waiting(caption: "Connection lost. Reconnecting…")
+        .background(Color(red: 0x1A / 255, green: 0x25 / 255, blue: 0x35 / 255))
+        .environment(\.playerStatusMetrics, .television)
+}
+
 #Preview("Reconnecting, iPhone", traits: .fixedLayout(width: 390, height: 220)) {
-    PlayerStatus.Reconnecting(caption: "Reconnecting… attempt 2 of 3")
+    PlayerStatus.Waiting(caption: "Connection lost. Reconnecting…")
         .background(Color(red: 0x1A / 255, green: 0x25 / 255, blue: 0x35 / 255))
 }
 

@@ -22,7 +22,8 @@ enum PlayerWaiting: Equatable, Sendable {
     case spinner
     /// The spinner with a line saying the source sends data slowly.
     case slow(caption: String)
-    /// The engine's reconnect count, in place of the spinner.
+    /// The spinner with a line saying the connection dropped and is coming
+    /// back, a few seconds into a reconnect.
     case reconnecting(caption: String)
 
     var caption: String? {
@@ -34,7 +35,7 @@ enum PlayerWaiting: Equatable, Sendable {
 }
 
 /// Player state every platform shares (player-controls-and-playback-errors
-/// capability): the spinner and its slow-source line, the reconnect count,
+/// capability): the spinner and its slow-source line, the reconnect line,
 /// the failure and its message, and loading the same channel again on Try
 /// again, when the network returns or when a missing login arrives.
 ///
@@ -52,6 +53,7 @@ final class PlayerModel {
         var log: PlayerLog = .system
         var spinnerDelay = Duration.milliseconds(500)
         var slowDelay = Duration.seconds(10)
+        var reconnectLineDelay = Duration.seconds(3)
         var loginCheck = Duration.seconds(5)
         /// Where the Mac keeps its volume; nil where the system sets the volume.
         var volume: PlayerVolumeStore? = PlayerVolumeStore.current
@@ -76,7 +78,7 @@ final class PlayerModel {
     private(set) var subject: PlayerSubject?
     /// The engine's state, as last reported.
     private(set) var state: PlaybackState = .idle
-    /// The spinner, the slow line or the reconnect count; nil while nothing waits.
+    /// The spinner, the slow line or the reconnect line; nil while nothing waits.
     private(set) var waiting: PlayerWaiting?
     /// Why the channel stopped, nil unless the error shows.
     private(set) var failure: PlaybackFailure?
@@ -128,6 +130,10 @@ final class PlayerModel {
     @ObservationIgnored var handoff = AirPlayHandoff()
     @ObservationIgnored var handoffWait: Task<Void, Never>?
     @ObservationIgnored private var waitTimer: Task<Void, Never>?
+    /// True from a drop until the stream plays, pauses, ends or fails: the
+    /// engine's loading, buffering and further attempts in between keep
+    /// the spinner and the reconnect line as they are.
+    @ObservationIgnored private var reconnecting = false
     @ObservationIgnored private var recovery: Task<Void, Never>?
     @ObservationIgnored private let pictureInPicture: PictureInPictureHooks
 
@@ -255,10 +261,9 @@ final class PlayerModel {
         state = new
         switch new {
         case .loading, .buffering:
-            if waitTimer == nil || waiting?.isReconnecting == true { startWaiting() }
-        case .reconnecting(let attempt, let total):
-            waitTimer?.cancel()
-            waiting = .reconnecting(caption: PlayerStatusText.reconnecting(attempt: attempt, of: total))
+            if waitTimer == nil, !reconnecting { startWaiting() }
+        case .reconnecting:
+            startReconnecting()
         case .failed(let reason):
             // A catch-up start that fails falls back to live with no error
             // (timeshift-catch-up-and-start-over/when-the-provider-s-catch-up-fails).
@@ -330,6 +335,29 @@ final class PlayerModel {
         }
     }
 
+    /// A drop: the spinner shows over the held picture at once, and the
+    /// line saying the connection is coming back follows after
+    /// `reconnectLineDelay`, or at once when the slow line already shows
+    /// (player-controls-and-playback-errors/a-dropped-stream-shows-that-it-is-reconnecting).
+    private func startReconnecting() {
+        guard !reconnecting else { return }
+        reconnecting = true
+        waitTimer?.cancel()
+        let line = PlayerWaiting.reconnecting(caption: PlayerStatusText.reconnecting())
+        if case .slow = waiting {
+            waiting = line
+            return
+        }
+        waiting = .spinner
+        let delay = dependencies.reconnectLineDelay
+        waitTimer = Task { [weak self] in
+            guard let self else { return }
+            do { try await dependencies.sleep(delay) } catch { return }
+            guard !Task.isCancelled, reconnecting else { return }
+            waiting = line
+        }
+    }
+
     private func startSlowTimer() {
         waitTimer?.cancel()
         waitTimer = Task { [weak self] in await self?.waitForSlow() }
@@ -345,6 +373,7 @@ final class PlayerModel {
         waitTimer?.cancel()
         waitTimer = nil
         waiting = nil
+        reconnecting = false
     }
 
     // MARK: Failure and recovery
@@ -403,12 +432,5 @@ final class PlayerModel {
             }
             do { try await dependencies.sleep(dependencies.loginCheck) } catch { return }
         }
-    }
-}
-
-extension PlayerWaiting {
-    fileprivate var isReconnecting: Bool {
-        if case .reconnecting = self { return true }
-        return false
     }
 }

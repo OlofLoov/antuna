@@ -190,6 +190,23 @@ import Testing
         await harness.stop()
     }
 
+    /// A reconnect whose segments never come moves on to the next attempt.
+    /// HLS on the simulator fails such an item on the ready timeout; an
+    /// item that turns ready and never plays is caught by the stall watch.
+    @Test("playback-engine/a-dropped-channel-reconnects a reconnect that opens but never plays tries again")
+    func reconnectThatNeverPlays() async throws {
+        let harness = try await PlayerHarness(fastWaits: true)
+        let states = Recorded(await harness.engine.states())
+        try await harness.engine.load(harness.url("live/hls/index.m3u8"))
+        await harness.engine.play()
+        #expect(await eventually { harness.engine.state == .playing })
+        for index in 0..<3 { await harness.server.always("/live/hls/segment\(index).ts", .stall(afterBytes: 0)) }
+        harness.engine.dropped(.stoppedSendingData)
+        #expect(await eventually(timeout: .seconds(60)) { states.values.contains(.reconnecting(attempt: 2, of: 8)) })
+        states.cancel()
+        await harness.stop()
+    }
+
     @Test("playback-engine/a-dropped-channel-reconnects when attempts run out it fails with the last reason")
     func attemptsRunOut() async throws {
         let harness = try await PlayerHarness(fastWaits: true)

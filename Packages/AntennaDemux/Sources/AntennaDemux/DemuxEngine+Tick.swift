@@ -41,8 +41,10 @@ extension DemuxEngine {
             guard wantsPlay, synchronizer.rate > 0, now > start.startTime else { break }
             if starved {
                 guard let clockSet = current.clockSet, ContinuousClock.now - clockSet >= Self.clockSettles else { break }
+                // A reconnect that shows its first frame and starves has not
+                // played, so the minute since the drop keeps running
+                // (playback-engine/a-dropped-channel-reconnects).
                 hasPlayed = true
-                budget.playing(at: .now)
                 if current.bytesEnded != nil, streamEnded(current) { return }
                 current.starvedSince = .now
                 self.current = current
@@ -63,6 +65,7 @@ extension DemuxEngine {
                 current.starvedSince = nil
                 self.current = current
                 synchronizer.setRate(1, time: now)
+                budget.playing(at: .now)
                 set(.playing)
                 return
             }

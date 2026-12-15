@@ -87,6 +87,12 @@ public struct RetryPolicy: Sendable {
     /// Waiting for data longer than this counts as a drop.
     public static let stallBudget = Duration.seconds(10)
 
+    /// A stream that has not played again this long after it dropped
+    /// fails at its next drop, however many attempts are left, so a dead
+    /// connection whose attempts each wait out a timeout ends in the error
+    /// with Try again instead of minutes of waiting.
+    public static let reconnectWindow = Duration.seconds(60)
+
     /// Runs `attempt` until it succeeds, fails with a reason this policy does
     /// not retry, or runs out of retries. Throws the last `PlaybackFailure`,
     /// or `CancellationError` when the task is cancelled during a wait.
@@ -122,6 +128,8 @@ public struct ReconnectBudget: Sendable {
     /// stream plays.
     public var refusalsAreFinal: Bool
     private var playingSince: ContinuousClock.Instant?
+    /// The drop that started the current wait, nil while playing.
+    private var droppedAt: ContinuousClock.Instant?
 
     public init(policy: RetryPolicy = .drop, refusalsAreFinal: Bool = false) {
         self.policy = policy
@@ -137,11 +145,14 @@ public struct ReconnectBudget: Sendable {
 
     /// Call when the stream drops with `failure`. Returns the attempt number
     /// and the wait before it, or nil when the stream should fail with
-    /// `failure`: the reason is not retried or the attempts ran out.
+    /// `failure`: the reason is not retried, the attempts ran out, or
+    /// `RetryPolicy.reconnectWindow` passed since the drop with no play.
     public mutating func dropped(_ failure: PlaybackFailure, at now: ContinuousClock.Instant) -> (attempt: Int, delay: Duration)? {
         if let since = playingSince, now - since >= RetryPolicy.steadyPlay { attempts = 0 }
+        if playingSince != nil || droppedAt == nil { droppedAt = now }
         playingSince = nil
         guard policy.refusals(final: refusalsAreFinal).retries(failure), attempts < policy.delays.count else { return nil }
+        if let droppedAt, now - droppedAt >= RetryPolicy.reconnectWindow { return nil }
         attempts += 1
         return (attempts, policy.delays[attempts - 1])
     }

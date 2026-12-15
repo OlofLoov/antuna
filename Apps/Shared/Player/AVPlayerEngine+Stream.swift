@@ -301,8 +301,16 @@ extension AVPlayerEngine {
             } catch {
                 return
             }
-            guard let self, !Task.isCancelled, self.generation == mine, self.state == .buffering else { return }
+            guard let self, !Task.isCancelled, self.generation == mine, self.isWaitingForData else { return }
             self.dropped(.stoppedSendingData)
+        }
+    }
+
+    /// Buffering after play, or a reconnect that opened and has not played.
+    var isWaitingForData: Bool {
+        switch state {
+        case .buffering, .reconnecting: true
+        default: false
         }
     }
 
@@ -356,6 +364,9 @@ extension AVPlayerEngine {
             guard generation == mine else { return }
             stream = opened
             player.play()
+            // An item that opened but never plays counts as another drop
+            // after the stall budget (playback-engine/a-dropped-channel-reconnects).
+            startStallWatch()
         } catch let failure as PlaybackFailure {
             guard generation == mine else { return }
             dropped(failure)
