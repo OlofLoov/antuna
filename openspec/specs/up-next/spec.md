@@ -146,19 +146,41 @@ The system SHALL offer "Autoplay next episode" in Settings on every platform, on
 - **AND** on their Apple TV with the same Apple Account the next episode still counts down
 
 ### Requirement: Up next on the Siri Remote
-The system SHALL let the viewer reach the Next episode button and the Up next card on Apple TV by swiping or clicking down, before the bar's Audio and Subtitles button, while clicks left and right skip 10 seconds, play/pause pauses and a slide shows the bar. When the card shows, it SHALL take focus on Play now. Back with focus on the button or the card SHALL put focus back on the picture and, on the card, cancel it. Back with focus on the picture SHALL still close the episode.
+The system SHALL give the Next episode button focus on Apple TV when it shows while the picture has focus, so select plays the next episode. It SHALL not take focus from the bar or the panel, while a slide's target shows, or again once the viewer moved focus off it. Down from the picture SHALL reach the button, then the bar's Audio and Subtitles button. The card SHALL take focus on Play now. Back on the button or the card SHALL focus the picture, and on the card cancel it.
+
+#### Scenario: The button takes focus
+- **GIVEN** an episode playing on Apple TV with focus on the picture
+- **WHEN** it reaches its last minute and the Next episode button shows
+- **THEN** the button has focus and grows, and select plays the next episode
+- **AND** clicking left or right still skips 10 seconds and play/pause still pauses
+
+#### Scenario: Back from the button
+- **GIVEN** the Next episode button has focus
+- **WHEN** the viewer presses Back
+- **THEN** focus goes to the picture and the button stays, and select pauses
+- **AND** the button does not take focus again on its own while it shows
+- **AND** Back again, with focus on the picture, closes the episode
 
 #### Scenario: Reaching the button
-- **GIVEN** an episode in its last minute on Apple TV with the Next episode button showing
+- **GIVEN** the Next episode button showing with focus on the picture after Back
 - **WHEN** the viewer swipes down
 - **THEN** the button takes focus and grows, and select plays the next episode
-- **AND** Back puts focus back on the picture and the button stays
 
 #### Scenario: Past the button to audio and subtitles
 - **GIVEN** the Next episode button has focus
-- **WHEN** the viewer swipes down again
+- **WHEN** the viewer swipes down
 - **THEN** the bar shows and its Audio and Subtitles button takes focus
 - **AND** swiping up from it goes back to the Next episode button
+
+#### Scenario: Focus is on the bar
+- **GIVEN** the bar's Audio and Subtitles button has focus
+- **WHEN** the Next episode button shows
+- **THEN** focus stays on the bar's button
+
+#### Scenario: A slide's target
+- **GIVEN** the episode paused in its last minute with a slide's target on the bar
+- **WHEN** the viewer presses select, with focus on the picture or on the Next episode button
+- **THEN** the episode plays from the target and the next episode does not start
 
 #### Scenario: The card takes focus
 - **GIVEN** an episode playing on Apple TV
