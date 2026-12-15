@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Up next on the Siri Remote
-The system SHALL give the Next episode button focus on Apple TV when it shows while the picture has focus, so select plays the next episode, while clicks left and right skip 10 seconds, play/pause pauses and a slide shows the bar. The button SHALL not take focus from the bar's Audio and Subtitles button or the panel, nor while a slide's target shows, and SHALL not take it again while it shows once the viewer moved focus off it. Swiping or clicking down from the picture SHALL reach the button, then the bar's Audio and Subtitles button. When the card shows, it SHALL take focus on Play now. Back with focus on the button or the card SHALL put focus back on the picture and, on the card, cancel it. Back with focus on the picture SHALL still close the episode.
+The system SHALL give the Next episode button focus on Apple TV when it shows while the picture has focus, so select plays the next episode. It SHALL not take focus from the bar or the panel, while a slide's target shows, or again once the viewer moved focus off it. Down from the picture SHALL reach the button, then the bar's Audio and Subtitles button. The card SHALL take focus on Play now. Back on the button or the card SHALL focus the picture, and on the card cancel it.
 
 #### Scenario: The button takes focus
 - **GIVEN** an episode playing on Apple TV with focus on the picture
@@ -14,6 +14,7 @@ The system SHALL give the Next episode button focus on Apple TV when it shows wh
 - **WHEN** the viewer presses Back
 - **THEN** focus goes to the picture and the button stays, and select pauses
 - **AND** the button does not take focus again on its own while it shows
+- **AND** Back again, with focus on the picture, closes the episode
 
 #### Scenario: Reaching the button
 - **GIVEN** the Next episode button showing with focus on the picture after Back
