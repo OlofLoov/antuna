@@ -290,6 +290,7 @@ public final class DemuxEngine: PlaybackEngine {
         audioFeed.start()
         let startAt = options.startPosition.map { CMTime(seconds: $0.inSeconds, preferredTimescale: 90000) }
         let timeout = firstFrameTimeout
+        let waitsForSound = !isScanning && !landsOnKeyframe
         let watchdog = Task {
             try await Task.sleep(for: timeout)
             run.giveUp(.unreadable)
@@ -302,7 +303,7 @@ public final class DemuxEngine: PlaybackEngine {
                     rateFound: { [weak self] rate in
                         Task { @MainActor in self?.frameRateFound(rate, generation: mine) }
                     },
-                    waitsForSound: !isScanning && !landsOnKeyframe,
+                    waitsForSound: waitsForSound,
                     startAt: startAt,
                     origin: origin,
                     resumeAfter: resumeAfter,
