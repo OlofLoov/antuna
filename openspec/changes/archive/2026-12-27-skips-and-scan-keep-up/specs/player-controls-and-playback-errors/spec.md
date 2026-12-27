@@ -91,7 +91,7 @@ The system SHALL show the elapsed and remaining time of a playing movie or episo
 - **THEN** it reads the elapsed time and the length, and swiping up or down skips forward or back 10 seconds
 
 ### Requirement: Fast-forward and rewind in a movie or episode
-The system SHALL fast-forward and rewind a playing or paused movie or episode at 2, 3 and 4 times real time on every platform, showing the picture where it gets to, the speed and the direction. Each step of the scan SHALL show its picture before the next one starts, and the time on the bar SHALL be that of the picture shown. While it scans the controls SHALL stay, the sound SHALL be off, and the time SHALL stay between the start and the end. Playing SHALL go on from the picture shown, and cancelling SHALL go back to where it began.
+The system SHALL fast-forward and rewind a playing or paused movie or episode at 2, 3 and 4 times real time on every platform, with the speed and the direction. Each step SHALL show its picture before the next starts, and the bar SHALL show that picture's time. While it scans the controls SHALL stay, the sound SHALL be off, and the time SHALL stay between the start and the end. Playing SHALL go on from the picture shown, and cancelling SHALL go back to where it began.
 
 #### Scenario: Holding right on Apple TV
 - **GIVEN** a movie playing on Apple TV

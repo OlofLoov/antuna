@@ -443,6 +443,22 @@ The system SHALL show the elapsed and remaining time of a playing movie or episo
 - **THEN** the movie pauses, and the next click plays it
 - **AND** holding select still opens the audio and subtitles panel without pausing
 
+#### Scenario: Skipping several times in a row
+- **GIVEN** a movie playing at 10:00 on any platform
+- **WHEN** the user skips forward 10 seconds five times in quick succession, faster than the movie can move
+- **THEN** the bar shows 10:10, 10:20 and on to 10:50 with each press, and the movie lands at 10:50
+- **AND** no press is lost, and the movie moves at most once while a move is on its way and once after it
+
+#### Scenario: Skipping while the movie loads or reconnects
+- **GIVEN** a movie that is still opening, or reconnecting after a drop
+- **WHEN** the user skips forward or back
+- **THEN** the bar shows the new time, and the movie moves there once it can, without saying "This stream can't skip"
+
+#### Scenario: Skipping after a pause during a reconnect
+- **GIVEN** a movie the user paused while it was reconnecting
+- **WHEN** the user skips and then plays
+- **THEN** it plays from the time the skip went to, not from where it was opened
+
 #### Scenario: The ends of the title
 - **GIVEN** a movie 5 seconds from its start or its end
 - **WHEN** the user skips back or forward 10 seconds
@@ -640,13 +656,13 @@ The system SHALL name the codec in "Format not supported" with its chroma format
 - **THEN** it reads "This stream uses HEVC, which this device cannot play." as before
 
 ### Requirement: Fast-forward and rewind in a movie or episode
-The system SHALL fast-forward and rewind a playing or paused movie or episode at 2, 3 and 4 times real time on every platform, showing the picture where it gets to, the speed and the direction. While it scans the controls SHALL stay, the sound SHALL be off, and the time SHALL stay between the start and the end. Playing SHALL go on from where the scan is, and cancelling SHALL go back to where it began.
+The system SHALL fast-forward and rewind a playing or paused movie or episode at 2, 3 and 4 times real time on every platform, with the speed and the direction. Each step SHALL show its picture before the next starts, and the bar SHALL show that picture's time. While it scans the controls SHALL stay, the sound SHALL be off, and the time SHALL stay between the start and the end. Playing SHALL go on from the picture shown, and cancelling SHALL go back to where it began.
 
 #### Scenario: Holding right on Apple TV
 - **GIVEN** a movie playing on Apple TV
 - **WHEN** the viewer holds right on the remote
 - **THEN** the bar shows with "2×" and a fast-forward glyph in place of the play glyph
-- **AND** the time on the bar runs at twice real time, the picture changes as it goes, and there is no sound
+- **AND** the picture moves through the movie at about twice real time, the time on the bar is that of the picture shown, and there is no sound
 
 #### Scenario: Holding left on Apple TV
 - **GIVEN** a movie playing on Apple TV
@@ -716,6 +732,32 @@ The system SHALL fast-forward and rewind a playing or paused movie or episode at
 - **GIVEN** a movie whose server cannot jump to a point
 - **WHEN** the viewer holds right on Apple TV or long-presses forward 10
 - **THEN** nothing scans, the movie keeps playing where it is, and the player says "This stream can't skip" for a few seconds
+
+#### Scenario: A slow server or keyframes far apart
+- **GIVEN** a movie whose server answers slowly, or whose file has a whole picture only every few seconds
+- **WHEN** the viewer fast-forwards or rewinds
+- **THEN** the picture changes with every step, fewer times a second when each step takes longer
+- **AND** the time on the bar moves with the picture, never ahead of it
+
+#### Scenario: A step that fails
+- **GIVEN** a movie fast-forwarding
+- **WHEN** a step cannot reach the server
+- **THEN** the scan stops and the player shows the error with Try again, instead of the badge running on over a picture that does not change
+
+#### Scenario: Before the movie plays
+- **GIVEN** a movie that is still opening, reconnecting or showing an error
+- **WHEN** the viewer holds right or left, or long-presses forward 10 or back 10
+- **THEN** nothing scans and the movie goes on opening or reconnecting
+
+#### Scenario: Holding after a touch on Apple TV
+- **GIVEN** a movie paused on Apple TV, with a finger resting on the touch surface
+- **WHEN** the viewer holds right or left
+- **THEN** the target time the touch set goes away and the movie fast-forwards or rewinds from where it paused
+
+#### Scenario: A long hold on iPhone, iPad and Mac
+- **GIVEN** a movie playing on iPhone, iPad or Mac
+- **WHEN** the user holds forward 10 for three seconds and lets go
+- **THEN** the movie fast-forwards at 2× and the release does not step the speed
 
 #### Scenario: The end of an episode
 - **GIVEN** an episode with a next episode, scanning forward into its last minute
