@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apple TV channel overlay, launch channel not responding</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5BB8FF}a:hover{color:#8ECDFF}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; position: relative; overflow: hidden; background: #141C27; font-family: -apple-system, system-ui, 'Helvetica Neue', sans-serif; color: #F2F4F8; box-sizing: border-box">
+
+  <!-- The dark ground in place of the video and of the error: the launch channel failed before it played (session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list). The overlay opened by itself on the group last used, with the failed channel focused. Select on it loads it again; Menu closes the overlay and shows the error with Try again focused. -->
+  <div style="position: absolute; inset: 0; background: #0B0E13"></div>
+
+  <!-- Clock -->
+  <div style="position: absolute; right: 80px; top: 44px; font-size: 34px; font-weight: 600; letter-spacing: 0.5px">21:34</div>
+
+  <!-- Overlay: groups | channels | now & next -->
+  <div style="position: absolute; left: 0; top: 0; bottom: 0; width: 1600px; background: rgba(8, 10, 14, 0.88); display: flex">
+
+    <!-- Groups -->
+    <div style="width: 320px; box-sizing: border-box; padding: 48px 20px 48px 40px; display: flex; flex-direction: column; gap: 6px">
+      <div style="font-size: 20px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: #A7B0BF; padding: 0 16px 18px">Groups</div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; color: #F2F4F8">
+        <span style="display: flex; align-items: center; gap: 14px"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><span>Favorites</span></span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">3</span>
+      </div>
+      <!-- overlay.group.new (new-channels/a-new-group-lists-channels-added-lately): after Recents (not drawn here) and before All channels, hidden when empty. Playing from it keeps the current group, as Recents does. -->
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; color: #F2F4F8">
+        <span>New</span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">3</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; color: #F2F4F8">
+        <span>All channels</span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">369</span>
+      </div>
+      <!-- Group (selected) -->
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; font-weight: 600; color: #F2F4F8; background: rgba(255,255,255,0.12)">
+        <span>Sport</span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">42</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; color: #F2F4F8">
+        <span>News</span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">36</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; color: #F2F4F8">
+        <span>Movies</span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">118</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; color: #F2F4F8">
+        <span>Series</span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">64</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; color: #F2F4F8">
+        <span>Kids</span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">27</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; color: #F2F4F8">
+        <span>Documentary</span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">51</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; color: #F2F4F8">
+        <span>Music</span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">19</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 29px; color: #F2F4F8">
+        <span>Local</span>
+        <span style="font-size: 22px; color: #A7B0BF; font-weight: 400">12</span>
+      </div>
+      <div style="flex: 1 1 auto"></div>
+      <div style="display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 16px; border-radius: 12px; font-size: 26px; color: #A7B0BF">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span>Search</span>
+      </div>
+    </div>
+
+    <!-- Channels in group. Hold select on a row: system menu with overlay.menu.favorite ("Add to Favorites" or "Remove from Favorites", favorites/hold-select-to-favorite-on-apple-tv). -->
+    <div style="width: 700px; box-sizing: border-box; padding: 48px 24px; border-left: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 4px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 20px 18px">
+        <div style="font-size: 20px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: #A7B0BF">Sport</div>
+        <div style="font-size: 20px; color: #A7B0BF">Sorted by number</div>
+      </div>
+      <!-- overlay.notice: one muted line, never focusable, gone once the channel plays or the user acts -->
+      <div style="font-size: 24px; color: #A7B0BF; padding: 0 20px 18px">Sport One isn't responding. Select it to try again.</div>
+
+      <!-- Row (unfocused) -->
+      <div style="display: flex; align-items: center; gap: 20px; height: 92px; padding: 0 20px; border-radius: 14px">
+        <div style="width: 52px; font-size: 24px; color: #A7B0BF; font-variant-numeric: tabular-nums">101</div>
+        <div style="width: 76px; height: 50px; border-radius: 8px; background: #26344A; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #D7DEE8; flex: 0 0 auto">EUR</div>
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; gap: 16px"><span style="font-size: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Eurosport 1</span><span style="font-size: 22px; color: #A7B0BF; white-space: nowrap">Snooker: UK Championship</span></div>
+          <div style="height: 4px; border-radius: 2px; background: rgba(255,255,255,0.16)"><div style="height: 4px; width: 35%; border-radius: 2px; background: {{accent}}"></div></div>
+        </div>
+      </div>
+
+      <!-- Row (unfocused) -->
+      <div style="display: flex; align-items: center; gap: 20px; height: 92px; padding: 0 20px; border-radius: 14px">
+        <div style="width: 52px; font-size: 24px; color: #A7B0BF; font-variant-numeric: tabular-nums">102</div>
+        <div style="width: 76px; height: 50px; border-radius: 8px; background: #26344A; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #D7DEE8; flex: 0 0 auto">EUR2</div>
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; gap: 16px"><span style="font-size: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Eurosport 2</span><span style="font-size: 22px; color: #A7B0BF; white-space: nowrap">Cycling: Tour Down Under</span></div>
+          <div style="height: 4px; border-radius: 2px; background: rgba(255,255,255,0.16)"><div style="height: 4px; width: 80%; border-radius: 2px; background: {{accent}}"></div></div>
+        </div>
+      </div>
+
+      <!-- Row (focused: lifted white card, tvOS style) -->
+      <div style="display: flex; align-items: center; gap: 20px; height: 100px; padding: 0 20px; border-radius: 14px; background: #F2F4F8; color: #0B0E13; box-shadow: 0 12px 32px rgba(0,0,0,0.45)">
+        <div style="width: 52px; font-size: 24px; color: #4B5563; font-variant-numeric: tabular-nums">104</div>
+        <div style="width: 76px; height: 50px; border-radius: 8px; background: #1E3A5F; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #F2F4F8; flex: 0 0 auto">S1</div>
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; gap: 16px"><span style="font-size: 29px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Sport One</span><span style="font-size: 22px; color: #4B5563; white-space: nowrap">Premier League: Arsenal v Liverpool</span></div>
+          <div style="height: 4px; border-radius: 2px; background: rgba(0,0,0,0.12)"><div style="height: 4px; width: 78%; border-radius: 2px; background: {{accent}}"></div></div>
+        </div>
+        <svg role="img" aria-label="Catch-up available" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>
+      </div>
+
+      <!-- Row (unfocused) -->
+      <div style="display: flex; align-items: center; gap: 20px; height: 92px; padding: 0 20px; border-radius: 14px">
+        <div style="width: 52px; font-size: 24px; color: #A7B0BF; font-variant-numeric: tabular-nums">105</div>
+        <div style="width: 76px; height: 50px; border-radius: 8px; background: #26344A; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #D7DEE8; flex: 0 0 auto">S2</div>
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; gap: 16px"><span style="font-size: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Sport Two</span><span style="font-size: 22px; color: #A7B0BF; white-space: nowrap">La Liga: Sevilla v Betis</span></div>
+          <div style="height: 4px; border-radius: 2px; background: rgba(255,255,255,0.16)"><div style="height: 4px; width: 52%; border-radius: 2px; background: {{accent}}"></div></div>
+        </div>
+      </div>
+
+      <!-- Row (unfocused) -->
+      <div style="display: flex; align-items: center; gap: 20px; height: 92px; padding: 0 20px; border-radius: 14px">
+        <div style="width: 52px; font-size: 24px; color: #A7B0BF; font-variant-numeric: tabular-nums">106</div>
+        <div style="width: 76px; height: 50px; border-radius: 8px; background: #26344A; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #D7DEE8; flex: 0 0 auto">ARN</div>
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; gap: 16px"><span style="font-size: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Arena HD</span><span style="font-size: 22px; color: #A7B0BF; white-space: nowrap">Handball: EHF Champions League</span></div>
+          <div style="height: 4px; border-radius: 2px; background: rgba(255,255,255,0.16)"><div style="height: 4px; width: 20%; border-radius: 2px; background: {{accent}}"></div></div>
+        </div>
+      </div>
+
+      <!-- Row (unfocused) -->
+      <div style="display: flex; align-items: center; gap: 20px; height: 92px; padding: 0 20px; border-radius: 14px">
+        <div style="width: 52px; font-size: 24px; color: #A7B0BF; font-variant-numeric: tabular-nums">107</div>
+        <div style="width: 76px; height: 50px; border-radius: 8px; background: #26344A; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #D7DEE8; flex: 0 0 auto">MTR</div>
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; gap: 16px"><span style="font-size: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Motor TV</span><span style="font-size: 22px; color: #A7B0BF; white-space: nowrap">WRC Rally: Day 2 highlights</span></div>
+          <div style="height: 4px; border-radius: 2px; background: rgba(255,255,255,0.16)"><div style="height: 4px; width: 91%; border-radius: 2px; background: {{accent}}"></div></div>
+        </div>
+      </div>
+
+      <!-- Row (unfocused) -->
+      <div style="display: flex; align-items: center; gap: 20px; height: 92px; padding: 0 20px; border-radius: 14px">
+        <div style="width: 52px; font-size: 24px; color: #A7B0BF; font-variant-numeric: tabular-nums">108</div>
+        <div style="width: 76px; height: 50px; border-radius: 8px; background: #26344A; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #D7DEE8; flex: 0 0 auto">GLF</div>
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; gap: 16px"><span style="font-size: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Golf Channel</span><span style="font-size: 22px; color: #A7B0BF; white-space: nowrap">DP World Tour: Round 3</span></div>
+          <div style="height: 4px; border-radius: 2px; background: rgba(255,255,255,0.16)"><div style="height: 4px; width: 44%; border-radius: 2px; background: {{accent}}"></div></div>
+        </div>
+      </div>
+
+      <!-- Row (unfocused) -->
+      <div style="display: flex; align-items: center; gap: 20px; height: 92px; padding: 0 20px; border-radius: 14px">
+        <div style="width: 52px; font-size: 24px; color: #A7B0BF; font-variant-numeric: tabular-nums">109</div>
+        <div style="width: 76px; height: 50px; border-radius: 8px; background: #26344A; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #D7DEE8; flex: 0 0 auto">TEN</div>
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; gap: 16px"><span style="font-size: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Tennis Live</span><span style="font-size: 22px; color: #A7B0BF; white-space: nowrap">ATP 500: Quarter-final</span></div>
+          <div style="height: 4px; border-radius: 2px; background: rgba(255,255,255,0.16)"><div style="height: 4px; width: 60%; border-radius: 2px; background: {{accent}}"></div></div>
+        </div>
+      </div>
+
+      <!-- Row (unfocused) -->
+      <div style="display: flex; align-items: center; gap: 20px; height: 92px; padding: 0 20px; border-radius: 14px">
+        <div style="width: 52px; font-size: 24px; color: #A7B0BF; font-variant-numeric: tabular-nums">110</div>
+        <div style="width: 76px; height: 50px; border-radius: 8px; background: #26344A; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #D7DEE8; flex: 0 0 auto">WIN</div>
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; gap: 16px"><span style="font-size: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Winter Sports</span><span style="font-size: 22px; color: #A7B0BF; white-space: nowrap">Biathlon: Women's sprint</span></div>
+          <div style="height: 4px; border-radius: 2px; background: rgba(255,255,255,0.16)"><div style="height: 4px; width: 12%; border-radius: 2px; background: {{accent}}"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Now & next for the focused channel -->
+    <div style="flex: 1 1 auto; box-sizing: border-box; padding: 48px 48px 48px 40px; border-left: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 28px">
+      <div style="display: flex; align-items: center; gap: 24px">
+        <div style="width: 132px; height: 88px; border-radius: 12px; background: #1E3A5F; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; letter-spacing: 1px; color: #F2F4F8">S1</div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="font-size: 38px; font-weight: 700">Sport One</div>
+          <div style="display: flex; gap: 10px">
+            <span style="font-size: 18px; font-weight: 600; letter-spacing: 1px; padding: 4px 10px; border-radius: 6px; border: 1.5px solid #A7B0BF; color: #D7DEE8">104</span>
+            <span style="font-size: 18px; font-weight: 600; letter-spacing: 1px; padding: 4px 10px; border-radius: 6px; border: 1.5px solid #A7B0BF; color: #D7DEE8">CATCH-UP 7D</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <span style="font-size: 20px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: {{accent}}">Now</span>
+          <span style="font-size: 22px; color: #A7B0BF">20:00 – 22:00 · 26 min left</span>
+        </div>
+        <div style="font-size: 32px; font-weight: 600; line-height: 1.2">Premier League: Arsenal v Liverpool</div>
+        <div style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.16)"><div style="height: 6px; width: 78%; border-radius: 3px; background: {{accent}}"></div></div>
+        <div style="font-size: 24px; line-height: 1.4; color: #D7DEE8">Second half from the Emirates. Commentary by the studio team, with analysis at full time.</div>
+      </div>
+
+      <div style="height: 1px; background: rgba(255,255,255,0.08)"></div>
+
+      <div style="display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; gap: 20px; align-items: baseline">
+          <span style="width: 92px; font-size: 22px; color: #A7B0BF; font-variant-numeric: tabular-nums">22:00</span>
+          <span style="font-size: 26px">Match of the Day</span>
+        </div>
+        <div style="display: flex; gap: 20px; align-items: baseline">
+          <span style="width: 92px; font-size: 22px; color: #A7B0BF; font-variant-numeric: tabular-nums">23:15</span>
+          <span style="font-size: 26px">Sports Tonight</span>
+        </div>
+        <div style="display: flex; gap: 20px; align-items: baseline">
+          <span style="width: 92px; font-size: 22px; color: #A7B0BF; font-variant-numeric: tabular-nums">00:00</span>
+          <span style="font-size: 26px; color: #D7DEE8">Replay: Premier League</span>
+        </div>
+      </div>
+
+      <div style="flex: 1 1 auto"></div>
+
+      <div style="display: flex; gap: 14px">
+        <button type="button" style="font: inherit; font-size: 24px; font-weight: 600; padding: 16px 28px; border-radius: 12px; border: 0; background: rgba(255,255,255,0.12); color: #F2F4F8; cursor: pointer">Watch</button>
+        <button type="button" aria-label="Add to favorites" style="font: inherit; width: 64px; border-radius: 12px; border: 0; background: rgba(255,255,255,0.12); color: #F2F4F8; display: flex; align-items: center; justify-content: center; cursor: pointer">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#5BB8FF","options":["#5BB8FF","#FFB454","#4FD1C5","#C084FC"]},"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#5BB8FF' };
+  }
+}
+</script>
+</body>
+</html>
