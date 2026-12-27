@@ -174,6 +174,17 @@ import Testing
     }
 
     @Test(
+        "session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list the failed channel takes the highlight"
+    )
+    func focusOnTheFailedChannel() async throws {
+        await launchFailingFromTheList()
+        #expect(model.showLaunchFailure())
+        let catalogue = Catalogue<Int>(channels: model.channels, groupOrder: [:], favorites: [])
+        let failed = try #require(model.tuned.flatMap(RowKey.init))
+        #expect(ChannelOverlayModel().open(catalogue, playing: model.tuned) == .channel(failed), "the row, not the group column")
+    }
+
+    @Test(
         "session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list the overlay waits for the list"
     )
     func waitsForTheChannels() async {
@@ -203,10 +214,22 @@ import Testing
     func menuShowsTheError() async {
         await launchFailingFromTheList()
         #expect(model.showLaunchFailure())
-        model.closePicker()
-        model.player.endLaunchQuiet()
+        #expect(model.closeOverlay(), "Menu ends the quiet")
+        #expect(!model.pickerOpen)
+        #expect(!model.player.launchQuiet)
         #expect(model.player.message != nil)
         #expect(model.liveFocus == .retry)
+    }
+
+    @Test("tv-channel-overlay/menu-closes-without-changing-anything Menu on an overlay the user opened leaves the error as it was")
+    func menuOnTheUsersOverlay() async {
+        await launch()
+        await wait({ engine.plays > 0 })
+        model.player.stateChanged(.playing)
+        model.openPicker()
+        #expect(!model.closeOverlay())
+        #expect(!model.pickerOpen)
+        #expect(model.liveFocus == .picture)
     }
 
     @Test(

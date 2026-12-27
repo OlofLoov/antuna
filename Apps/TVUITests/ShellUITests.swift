@@ -13,9 +13,11 @@ final class ShellUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// `failing` shows the error at launch, since its tests are about the
+    /// error and not the overlay a failed launch channel opens (PlayerErrorTVUITests).
     func launch(_ scenario: String, environment: [String: String] = [:]) {
         app = XCUIApplication()
-        app.launchArguments = ["-ui-testing-shell", scenario]
+        app.launchArguments = ["-ui-testing-shell", scenario] + (scenario == "failing" ? ["-ui-testing-error-at-launch"] : [])
         app.launchEnvironment.merge(environment) { $1 }
         app.launchInEnglish()
     }

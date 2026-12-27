@@ -5,6 +5,8 @@ import XCTest
 /// `Home provider`, an Xtream source at `xtream.test` with no login on this
 /// TV, so the app opens on Live and the source waits in Settings.
 /// `-ui-testing-login-drops` stands in for the iPhone behind the QR card.
+/// `-ui-testing-error-at-launch` shows the playlist's failed stream as the
+/// error rather than the channel overlay.
 @MainActor
 final class SourceSignInTVUITests: XCTestCase {
     let remote = XCUIRemote.shared
@@ -20,7 +22,7 @@ final class SourceSignInTVUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments =
             ["-ui-testing-onboarding", "connect"] + (mode.map { ["-ui-testing-login-drops", $0] } ?? [])
-            + ["-ui-testing-signin-sources", "1", "-ui-testing-signin-playlist"]
+            + ["-ui-testing-signin-sources", "1", "-ui-testing-signin-playlist", "-ui-testing-error-at-launch"]
         app.launchInEnglish()
     }
 

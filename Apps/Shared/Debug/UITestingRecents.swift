@@ -60,6 +60,15 @@
         /// from what was saved, so a test sees the launch wait for the list.
         static let noLaunchChannelArgument = "-ui-testing-no-launch-channel"
 
+        /// With this argument a launch channel that fails shows its error at
+        /// once instead of giving way to the list, for tests about the error
+        /// itself (session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list).
+        static let errorAtLaunchArgument = "-ui-testing-error-at-launch"
+
+        static var errorAtLaunch: Bool {
+            ProcessInfo.processInfo.arguments.contains(errorAtLaunchArgument)
+        }
+
         /// The scripted sources' logins: one for an Xtream source, none for
         /// a playlist. The fixture links carry neither.
         static func launchLogins(_ source: SourceDescriptor) -> [SavedChannel.Login]? {
