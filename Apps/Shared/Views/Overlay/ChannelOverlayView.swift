@@ -12,6 +12,9 @@
         let guide: OverlayGuide
         let model: ChannelOverlayModel
         let focus: FocusState<ShellFocus?>.Binding
+        /// The line over the channels while the launch channel is not
+        /// responding; nil shows none.
+        var notice: LocalizedStringResource?
         /// A channel was selected in the shown group.
         let pick: (Channel, CatalogueGroup) -> Void
         /// The favorite button was pressed for the highlighted channel.
@@ -52,6 +55,9 @@
                 .controlHints(.overlayGroups)
             } channels: {
                 ChannelOverlay.ChannelColumn(title: catalogue.label(of: model.group), order: model.group.order) {
+                    if let notice {
+                        ChannelOverlay.Notice(text: notice)
+                    }
                     if let empty = model.emptyText(catalogue) {
                         ChannelOverlay.EmptyGroup(text: empty)
                     } else {

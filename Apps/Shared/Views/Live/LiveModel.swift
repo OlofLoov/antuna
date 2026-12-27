@@ -283,6 +283,7 @@ final class LiveModel {
     func pick(_ channel: Channel) {
         restore.channel = nil
         restore.started = nil
+        player.endLaunchQuiet()
         // Connected to an Apple TV, the channel goes there; the row still
         // marks it, and the stream gate keeps the load below from opening
         // anything (play-on-apple-tv/play-goes-to-the-tv-while-connected).

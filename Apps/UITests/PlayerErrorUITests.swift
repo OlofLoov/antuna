@@ -28,6 +28,74 @@ final class PlayerErrorUITests: XCTestCase {
         return app
     }
 
+    /// Plays the first channel and waits until it is stored, then opens
+    /// the app again with that channel's first load failing for `reason`.
+    /// The relaunch tunes it from the loaded list, not from what was saved
+    /// for launch, so the list does not tune it again.
+    private func relaunchFailing(_ reason: String, environment: [String: String] = [:]) throws -> XCUIApplication {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the narrow layout tests run on an iPhone")
+        XCUIDevice.shared.orientation = .portrait
+        let lastChannel = FileManager.default.temporaryDirectory.appending(path: "player-error-last-\(UUID().uuidString).txt")
+        addTeardownBlock { try? FileManager.default.removeItem(at: lastChannel) }
+        var app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-live", "channels"]
+        app.launchEnvironment["UITESTING_LAST_CHANNEL_FILE"] = lastChannel.path
+        app.launchInEnglish()
+        XCTAssertTrue(app.row(0).waitForExistence(timeout: 10), "the channel list never appeared")
+        app.row(0).tap()
+        app.waitForEngine("playing loads=1")
+        let stored = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in ((try? String(contentsOf: lastChannel, encoding: .utf8)) ?? "").isEmpty == false },
+            object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [stored], timeout: 10), .completed, "the channel was never stored")
+        app.terminate()
+
+        app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-live", "channels", "-ui-testing-keep-session", "-ui-testing-no-launch-channel"]
+        app.launchEnvironment["UITESTING_PLAYBACK"] = "fail-\(reason)"
+        app.launchEnvironment["UITESTING_LAST_CHANNEL_FILE"] = lastChannel.path
+        app.launchEnvironment.merge(environment) { _, new in new }
+        app.launchInEnglish()
+        return app
+    }
+
+    // session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list
+    func testALaunchChannelThatFailsGivesWayToTheList() throws {
+        let app = try relaunchFailing("notFound")
+        let banner = app.element("browse.banner.notResponding.text")
+        XCTAssertTrue(banner.waitForExistence(timeout: 20), "no banner for the launch channel")
+        XCTAssertEqual(banner.label, "News One isn't responding")
+        XCTAssertTrue(app.element("browse.player.notResponding").exists, "the picture rests")
+        XCTAssertFalse(app.element("player.error").exists, "the error waits")
+        XCTAssertTrue(app.element("browse.list").exists)
+
+        app.element("browse.banner.notResponding.retry").tap()
+
+        app.waitForEngine("playing loads=2")
+        XCTAssertTrue(waitUntilGone(app.element("browse.banner.notResponding")), "the banner stayed")
+        XCTAssertFalse(app.element("player.error").exists)
+    }
+
+    // session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list, touch the picture
+    func testTouchingTheRestingPictureShowsTheError() throws {
+        let app = try relaunchFailing("notFound")
+        let picture = app.element("browse.player.notResponding")
+        XCTAssertTrue(picture.waitForExistence(timeout: 20), "the picture never rested")
+
+        picture.tap()
+
+        XCTAssertTrue(app.element("player.error").waitForExistence(timeout: 5), "no error")
+        XCTAssertFalse(app.element("browse.banner.notResponding").exists, "the banner went")
+    }
+
+    // session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list, offline
+    func testALaunchChannelOfflineShowsTheErrorAtOnce() throws {
+        // Offline long enough for the error to be seen before the connection returns.
+        let app = try relaunchFailing("offline", environment: ["UITESTING_NETWORK_SECONDS": "60"])
+        XCTAssertTrue(app.element("player.error").waitForExistence(timeout: 20), "no error")
+        XCTAssertFalse(app.element("browse.banner.notResponding").exists)
+    }
+
     private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
         return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed

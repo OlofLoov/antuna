@@ -98,6 +98,33 @@ extension Browse {
         }
     }
 
+    /// The picture area while the channel tuned at launch is not
+    /// responding: the dark ground with the channel's logo tile and name at
+    /// half strength, no controls and no error
+    /// (`iPhone-Launch-NotResponding`, `iPad-Launch-NotResponding`).
+    struct NotRespondingPicture<Logo: View>: View {
+        let name: String
+        @ViewBuilder var logo: Logo
+
+        var body: some View {
+            VStack(spacing: 12) {
+                logo
+                    .frame(width: 72, height: 46)
+                    .accessibilityHidden(true)
+                Text(name)
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.textMuted)
+                    .lineLimit(1)
+            }
+            .opacity(0.5)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Palette.ground)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("browse.player.notResponding")
+        }
+    }
+
     /// "Office · waiting for login": text only, no Try again and no dismiss.
     struct WaitingNote: View {
         let text: LocalizedStringResource
@@ -133,5 +160,17 @@ private let previewIDs = [
         Browse.WaitingNote(text: "Office · waiting for login")
     }
     .padding(16)
+    .background(Palette.ground)
+}
+
+#Preview("Launch channel not responding", traits: .fixedLayout(width: 390, height: 300)) {
+    VStack(spacing: 12) {
+        Browse.NotRespondingPicture(name: "Sport One") {
+            Browse.Logo(url: nil, initials: "S1", isSelected: true)
+        }
+        .aspectRatio(16 / 9, contentMode: .fit)
+        Browse.FailureBanner(text: "Sport One isn't responding", identifier: "browse.banner.notResponding", retry: {}, dismiss: {})
+            .padding(.horizontal, 16)
+    }
     .background(Palette.ground)
 }

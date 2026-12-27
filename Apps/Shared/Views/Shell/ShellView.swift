@@ -111,6 +111,9 @@
             .onChange(of: model.player.failure != nil) { _, failed in
                 failureChanged(failed)
             }
+            .onChange(of: model.launchFailureWaits) { _, waits in
+                if waits { showLaunchFailure() }
+            }
             .onChange(of: model.player.panel == nil) { _, closed in
                 if closed, case .panel = focus { focus = model.liveFocus }
             }
@@ -243,9 +246,10 @@
         /// screens, the error, the info bar, the info panel and the channel overlay.
         private var livePage: some View {
             ZStack(alignment: .topLeading) {
+                if model.player.launchQuiet { Palette.ground }
                 ShellLiveLayer(model: model, focus: $focus)
                 if model.dimmed { ShellScrim() }
-                if model.tuned != nil, let message = model.player.message {
+                if model.tuned != nil, !model.player.launchQuiet, let message = model.player.message {
                     PlayerTVFailure(player: model.player, message: message, focus: $focus, signIn: signIn, channels: openChannels)
                         // Under the overlay the focus engine must not reach the error's buttons.
                         .disabled(model.pickerOpen)
@@ -276,7 +280,7 @@
                 }
                 if model.pickerOpen {
                     ChannelOverlayView(
-                        catalogue: catalogue, playing: model.tuned, guide: overlayGuide, model: overlay, focus: $focus,
+                        catalogue: catalogue, playing: model.tuned, guide: overlayGuide, model: overlay, focus: $focus, notice: launchLine,
                         pick: { channel, group in
                             overlay.tuned(from: group)
                             Task {
@@ -368,11 +372,7 @@
                 return
             }
             if numbers.isOpen { return numbers.cancel() }
-            if model.pickerOpen {
-                model.closePicker()
-                focus = model.liveFocus
-                return
-            }
+            if model.pickerOpen { return closeOverlay() }
             // Menu hides the info bar and goes no further.
             if zapBarShows { zapBar.dismiss() }
         }

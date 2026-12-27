@@ -50,9 +50,37 @@
             let logins = descriptors[source].flatMap { dependencies.launchLogins?($0) } ?? []
             if player.failure == nil, SavedChannel.sameStream(tuned, channel, logins: logins) {
                 adopt(channel)
+            } else if player.atLaunch {
+                // Untouched since launch, the new attempt is still the launch's.
+                tuneAtLaunch(channel)
             } else {
                 tune(channel)
             }
+        }
+
+        /// Tunes `channel` as the app's own choice at launch. A failure
+        /// before it plays gives way to the channel overlay
+        /// (session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list).
+        func tuneAtLaunch(_ channel: Channel) {
+            tune(channel)
+            player.tunedAtLaunch()
+        }
+
+        /// The launch channel failed and the channels are listed: true when
+        /// the overlay opened on it, with Live open and nothing else over
+        /// the picture. The tab bar may hold the first highlight at launch,
+        /// so it does not count. Otherwise the error shows as before, as
+        /// behind a title page opened at launch. The user cannot open the overlay
+        /// while the launch channel is quiet, since the picture that opens it
+        /// is gone, so an open overlay is this one.
+        func showLaunchFailure() -> Bool {
+            guard player.launchQuiet, !pickerOpen else { return false }
+            guard tab == .live, player.panel == nil, signInRequest == nil, multiView == nil else {
+                player.endLaunchQuiet()
+                return false
+            }
+            openPicker()
+            return true
         }
 
         /// Saves `channel`, the new last channel, for the next launch, or

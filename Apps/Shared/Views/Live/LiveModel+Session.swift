@@ -92,12 +92,16 @@ extension LiveModel {
     /// from its source's list once loaded, or before that from what was
     /// saved for launch. Otherwise it waits for the next source to load
     /// (session-restore-and-recently-watched/the-last-channel-starts-before-its-source-loads).
+    /// A failure before it plays gives way to the list
+    /// (session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list).
     func replay() {
         guard restore.liveShown, playing == nil, let key = restore.channel else { return }
         if let channel = loadedChannels(of: key.sourceID)?.first(where: key.matches) {
             restore.channel = nil
             restore.saved = nil
-            return tune(channel)
+            tune(channel)
+            player.tunedAtLaunch()
+            return
         }
         guard restore.onLive == true, restore.sceneActive, loadedChannels(of: key.sourceID) == nil, let channel = launchChannel(key) else {
             return
@@ -106,6 +110,7 @@ extension LiveModel {
         restore.saved = nil
         restore.started = key
         tune(channel)
+        player.tunedAtLaunch()
     }
 
     /// The saved channel with its logins put back, when it is `key`'s and
@@ -131,7 +136,10 @@ extension LiveModel {
         if player.failure == nil, SavedChannel.sameStream(playing, channel, logins: logins) {
             adopt(channel)
         } else {
+            // Untouched since launch, the new attempt is still the launch's.
+            let atLaunch = player.atLaunch
             tune(channel)
+            if atLaunch { player.tunedAtLaunch() }
         }
     }
 

@@ -78,7 +78,7 @@
                 // The shell can appear with the first highlight in the bar, as after "Who's watching?".
                 .task {
                     try? await Task.sleep(for: .milliseconds(400))
-                    if model.tab == .live, ShellBarFocus.current() != .page { focus.wrappedValue = model.liveFocus }
+                    if model.tab == .live, !model.pickerOpen, ShellBarFocus.current() != .page { focus.wrappedValue = model.liveFocus }
                 }
         }
 
@@ -90,8 +90,9 @@
                 return
             }
             // Down from the bar onto a failed stream loads it again, as select on Live does
-            // (tvos-shell/back-to-full-screen-from-the-tab-bar).
-            if model.barFocused, highlight == .page, model.tab == .live, model.player.failure != nil, let tuned = model.tuned {
+            // (tvos-shell/back-to-full-screen-from-the-tab-bar). The overlay a failed launch channel opens is no such move.
+            let failed = model.player.failure != nil && !model.player.launchQuiet
+            if model.barFocused, highlight == .page, model.tab == .live, failed, let tuned = model.tuned {
                 model.tune(tuned)
             }
             model.barFocused = highlight == .bar

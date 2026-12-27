@@ -163,25 +163,51 @@
         }
     }
 
-    /// The failure banner and a note per source waiting for its login,
-    /// above the channels on iPhone (`iPhone-Banner`).
+    /// The failure banner, the launch channel's banner and a note per
+    /// source waiting for its login, above the channels on iPhone
+    /// (`iPhone-Banner`, `iPhone-Launch-NotResponding`).
     struct LiveBanners: View {
         let banner: LocalizedStringResource?
         let waiting: [LiveSource]
         @Environment(LiveModel.self) private var live
 
         var body: some View {
-            if banner != nil || !waiting.isEmpty {
+            if banner != nil || !waiting.isEmpty || live.launchBannerShows {
                 VStack(spacing: 8) {
                     if let banner {
                         Browse.FailureBanner(text: banner, retry: live.retry, dismiss: live.dismissBanner)
                     }
+                    LiveLaunchBanner()
                     ForEach(waiting) { source in
                         Browse.WaitingNote(text: "\(source.name) · waiting for login")
                             .accessibilityIdentifier("browse.banner.waiting.\(source.id.uuidString)")
                     }
                 }
                 .padding(EdgeInsets(top: 12, leading: 16, bottom: 0, trailing: 16))
+            }
+        }
+    }
+
+    extension LiveModel {
+        /// The launch channel failed and the list stands in for its error
+        /// (session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list).
+        var launchBannerShows: Bool {
+            player.launchQuiet && !fullScreen && playing != nil
+        }
+    }
+
+    /// "Sport One isn't responding" with Try again and close, in the
+    /// source banner's place above the list (`iPhone-Launch-NotResponding`,
+    /// `iPad-Launch-NotResponding`). Try again loads the channel with the
+    /// spinner; close shows the error.
+    struct LiveLaunchBanner: View {
+        @Environment(LiveModel.self) private var live
+
+        var body: some View {
+            if live.launchBannerShows, let channel = live.playing {
+                Browse.FailureBanner(
+                    text: "\(channel.name) isn't responding", identifier: "browse.banner.notResponding",
+                    retry: { live.player.retry() }, dismiss: { live.player.endLaunchQuiet() })
             }
         }
     }

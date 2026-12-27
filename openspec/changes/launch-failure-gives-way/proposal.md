@@ -37,7 +37,7 @@ None.
 ## Impact
 
 - Platforms: iPhone, iPad, Mac and Apple TV.
-- Code: `PlaybackFailure` in AntennaCore; `PlayerModel`, `LiveModel`, `LivePicture`, `LiveStatus`, `LiveListColumn`, `RootView`, `BrowseStates`; `ShellModel`, `ShellScreen`, `ChannelOverlayView`, `ChannelOverlay`. Two new strings in each language.
+- Code: `PlaybackFailure` in AntennaCore; `PlayerModel`, `LiveModel`, `LivePicture`, `LiveStatus`, `LiveListColumn`, `RootView`, `BrowseStates`; `ShellModel`, `ShellScreen`, `ChannelOverlayView`, `ChannelOverlay`. Three new strings in each language.
 - Boards: new `iPhone-Launch-NotResponding`, `iPad-Launch-NotResponding` and `TV-Overlay-NotResponding`.
 - UI tests: `PlayerErrorTVUITests` reached the error through the launch tune and now presses Menu first.
 - Depends on nothing open.

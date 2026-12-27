@@ -48,6 +48,21 @@ public enum PlaybackFailure: Error, Sendable, Hashable {
     case noDecoderFree
 }
 
+extension PlaybackFailure {
+    /// True when the failure belongs to this channel's stream or its
+    /// server. False for the three the user has to act on whatever the
+    /// channel: no connection, a login missing on this device and a login
+    /// the provider refused.
+    public var isAboutTheChannel: Bool {
+        switch self {
+        case .offline, .loginNotOnDevice, .notAllowed: false
+        case .unreachable, .secureConnectionFailed, .notFound, .serverBusy, .serverError, .refused, .timedOut, .stoppedSendingData,
+            .unreadable, .cannotDecode, .noDecoderFree:
+            true
+        }
+    }
+}
+
 /// Thrown by `seek(to:)` when the stream cannot skip.
 public enum SeekRefusal: Error, Sendable, Equatable {
     case live

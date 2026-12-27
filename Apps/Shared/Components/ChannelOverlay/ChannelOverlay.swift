@@ -365,6 +365,25 @@ enum ChannelOverlay {
     }
 }
 
+extension ChannelOverlay {
+    /// One muted line under the channel column's header, which never takes
+    /// the highlight, such as "Sport One isn't responding. Select it to try
+    /// again." (`TV-Overlay-NotResponding`).
+    struct Notice: View {
+        let text: LocalizedStringResource
+
+        var body: some View {
+            Text(text)
+                .font(.boardStyle(24))
+                .foregroundStyle(Palette.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 18)
+                .accessibilityIdentifier("overlay.notice")
+        }
+    }
+}
+
 // MARK: Previews
 
 private struct PreviewRow {
@@ -382,9 +401,12 @@ private let previewRows = [
 ]
 
 private struct OverlayPreview: View {
+    var stage = Color(red: 0x1A / 255, green: 0x25 / 255, blue: 0x35 / 255)
+    var notice: LocalizedStringResource?
+
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Color(red: 0x1A / 255, green: 0x25 / 255, blue: 0x35 / 255)
+            stage
             ChannelOverlay.Layout {
                 ChannelOverlay.GroupColumn {
                     ChannelOverlay.GroupRow(title: "Favorites", systemImage: "star", count: 3, look: .plain) {}
@@ -397,6 +419,9 @@ private struct OverlayPreview: View {
                 }
             } channels: {
                 ChannelOverlay.ChannelColumn(title: "Sport", order: "Sorted by number") {
+                    if let notice {
+                        ChannelOverlay.Notice(text: notice)
+                    }
                     ForEach(Array(previewRows.enumerated()), id: \.offset) { index, row in
                         ChannelOverlay.ChannelRow(
                             number: ChannelNumber(major: 101 + index), name: row.name, detail: row.detail, progress: row.progress,
@@ -418,6 +443,10 @@ private struct OverlayPreview: View {
 
 #Preview("Channel overlay, a group selected", traits: .fixedLayout(width: 1920, height: 1080)) {
     OverlayPreview()
+}
+
+#Preview("Channel overlay, launch channel not responding", traits: .fixedLayout(width: 1920, height: 1080)) {
+    OverlayPreview(stage: Palette.ground, notice: "Sport One isn't responding. Select it to try again.")
 }
 
 #Preview("Channel overlay, a group selected, Arabic", traits: .fixedLayout(width: 1920, height: 1080)) {

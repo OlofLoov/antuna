@@ -283,12 +283,12 @@
                     // (session-restore-and-recently-watched/the-last-channel-starts-before-its-source-loads)
                     if channelsBySource[stored.sourceID] == nil, let channel = launchChannel(stored) {
                         launchStarted = stored
-                        tune(channel)
+                        tuneAtLaunch(channel)
                     }
                     return
                 }
                 if let match = channelsBySource[stored.sourceID]?.first(where: stored.matches) {
-                    tune(match)
+                    tuneAtLaunch(match)
                     return
                 }
             }
@@ -296,7 +296,7 @@
                 // Still tagging: wait for it rather than let a later source win.
                 guard let channels = channelsBySource[id] else { return }
                 if let channel = channels.first {
-                    tune(channel)
+                    tuneAtLaunch(channel)
                     return
                 }
             }
