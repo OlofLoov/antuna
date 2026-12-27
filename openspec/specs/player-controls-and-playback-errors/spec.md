@@ -163,7 +163,7 @@ The system SHALL keep the last picture and show the waiting spinner while a drop
 - **THEN** the spinner goes and the error with Try again shows
 
 ### Requirement: A failed stream says what went wrong
-The system SHALL replace the picture of a failed channel with a title, a plain explanation naming the source, a "Try again" button and, on Live, a "Channels" button unless the groups are already on screen or "Sign in" takes its place, close any panel, picker or Picture in Picture window first, and keep the channel name visible on iPhone, iPad and Mac.
+The system SHALL replace the picture of a failed channel with a title, a plain explanation naming the source, a "Try again" button and, on Live, a "Channels" button unless the groups are already on screen or "Sign in" takes its place, close any panel, picker or Picture in Picture window first, and keep the channel name visible on iPhone, iPad and Mac. A launch channel that fails before it played gives way to the list first.
 
 #### Scenario: The error screen
 - **GIVEN** a channel whose playback has failed
@@ -187,6 +187,11 @@ The system SHALL replace the picture of a failed channel with a title, a plain e
 - **GIVEN** VoiceOver is on or the text size is large
 - **WHEN** the error appears
 - **THEN** VoiceOver reads its title and explanation once, and the explanation wraps
+
+#### Scenario: The launch channel fails
+- **GIVEN** the channel the app tuned at launch fails before it played, the user has done nothing since, and the failure is about the channel
+- **WHEN** the player is shown
+- **THEN** the error waits until the user touches the picture, closes the banner or presses Menu, and Try again, a pick or a change of channel loads a channel instead
 
 ### Requirement: Error messages for each reason
 The system SHALL show one title and explanation for each failure reason the engine reports, naming the source, and SHALL NOT put the stream address, server name, username or password in any message, label, lock-screen field or log line.

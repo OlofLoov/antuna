@@ -18,6 +18,11 @@ The system SHALL show the playing channel full screen, with no tab bar and no ch
 - **WHEN** the app opens on Live with the iPhone held sideways
 - **THEN** the picture fills the screen as soon as the channel plays
 
+#### Scenario: The launch channel fails sideways
+- **GIVEN** the app opens on Live with the iPhone held sideways and the last channel fails before it played
+- **WHEN** it gives way to the list
+- **THEN** full screen ends, the list and the banner show sideways, and the picture fills the screen again once the channel plays
+
 #### Scenario: Back to Live sideways
 - **GIVEN** a channel plays and the iPhone is held sideways on another tab
 - **WHEN** the user opens Live, or comes back to Live after a movie or episode

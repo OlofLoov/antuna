@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Sideways on iPhone fills the screen
-The system SHALL show the playing channel full screen, with no tab bar and no channel line below the picture, whenever an iPhone is held sideways on Live with a channel playing, however it got there, and SHALL return to the list when the phone turns upright. A movie or episode that ends while Live is the open tab SHALL count as coming back to Live: the channel it stopped plays again, full screen when the phone is sideways. A launch channel that failed and gave way to the list SHALL leave the list on screen until it plays or the user acts on it.
+The system SHALL show the playing channel full screen, with no tab bar and no channel line below the picture, whenever an iPhone is held sideways on Live with a channel playing, however it got there, and SHALL return to the list when the phone turns upright. A movie or episode that ends while Live is the open tab SHALL count as coming back to Live: the channel it stopped plays again, full screen when the phone is sideways.
 
 #### Scenario: Turn sideways, then pick a channel
 - **GIVEN** Live is open on an iPhone held sideways with no channel playing
