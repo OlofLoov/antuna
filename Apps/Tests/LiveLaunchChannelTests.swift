@@ -19,7 +19,7 @@ import Testing
         defaults = try #require(UserDefaults(suiteName: "live-launch-tests-\(UUID().uuidString)"))
     }
 
-    private var store: RecentsStore { RecentsStore(defaults: defaults, launchDirectory: launchDirectory) }
+    var store: RecentsStore { RecentsStore(defaults: defaults, launchDirectory: launchDirectory) }
 
     /// Answers each source from `playlists` once released; a source missing
     /// from it fails as offline.
@@ -40,7 +40,7 @@ import Testing
         }
     }
 
-    private func film(_ link: String = "http://cabin.example/live/alice/s3cr3t-pass/1.ts") -> Channel {
+    func film(_ link: String = "http://cabin.example/live/alice/s3cr3t-pass/1.ts") -> Channel {
         var channel = Channel(
             id: "film", name: "Film", streamURL: URL(string: link) ?? URL(fileURLWithPath: "/"), number: 5, hasCatchup: true,
             catchupDays: 7,
@@ -49,17 +49,17 @@ import Testing
         return channel
     }
 
-    private func news() -> Channel {
+    func news() -> Channel {
         Channel(id: "news", name: "News", streamURL: URL(fileURLWithPath: "/news.ts"))
     }
 
     /// Film saved for launch as the last channel.
-    private func saveFilm() {
+    func saveFilm() {
         store.write(LastChannelKey(sourceID: cabin.id, channelID: "film"))
         store.saveLaunch(film(), logins: [login])
     }
 
-    private func model(_ sources: Sources, engine: PlayerTestEngine, hasLogin: Bool = true) -> LiveModel {
+    func model(_ sources: Sources, engine: PlayerTestEngine, hasLogin: Bool = true) -> LiveModel {
         var dependencies = LiveModel.Dependencies(
             engine: engine,
             load: { source in Playlist(channels: try await sources.load(source.id)) },
@@ -70,7 +70,7 @@ import Testing
         return LiveModel(dependencies)
     }
 
-    private func wait(_ condition: () -> Bool, _ comment: Comment? = nil) async {
+    func wait(_ condition: () -> Bool, _ comment: Comment? = nil) async {
         for _ in 0..<5000 {
             if condition() { return }
             await Task.yield()
@@ -83,7 +83,7 @@ import Testing
     }
 
     /// Launches with Cabin held and Home loaded, and waits for Film to play.
-    private func launch(_ sources: Sources, engine: PlayerTestEngine) async -> LiveModel {
+    func launch(_ sources: Sources, engine: PlayerTestEngine) async -> LiveModel {
         saveFilm()
         sources.playlists = [home.id: [news()]]
         sources.held = [cabin.id]
@@ -272,7 +272,7 @@ import Testing
 
 extension LiveModel {
     /// Waits for `source`'s load alone, for tests that hold another one.
-    fileprivate func settled(waitingOn source: UUID) async {
+    func settled(waitingOn source: UUID) async {
         await loads[source]?.value
     }
 }

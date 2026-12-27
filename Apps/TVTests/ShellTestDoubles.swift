@@ -11,6 +11,8 @@ final class RecordingEngine: PlaybackEngine {
     private(set) var pauses = 0
     private(set) var stops = 0
     var failLoads = false
+    /// What a failing load reports.
+    var failure = PlaybackFailure.unreadable
     private var current: PlaybackState = .idle
 
     var state: PlaybackState { current }
@@ -20,8 +22,8 @@ final class RecordingEngine: PlaybackEngine {
     func load(_ url: URL, options: PlaybackOptions) async throws {
         loaded.append(url)
         if failLoads {
-            current = .failed(.unreadable)
-            throw PlaybackFailure.unreadable
+            current = .failed(failure)
+            throw failure
         }
         current = .loading
     }

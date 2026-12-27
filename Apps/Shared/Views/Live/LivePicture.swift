@@ -73,7 +73,9 @@
                                 .frame(maxHeight: .infinity, alignment: .top)
                                 .padding(.top, 12)
                         }
-                        if let message = live.player.message {
+                        if live.player.launchQuiet, !live.fullScreen, let channel = live.playing {
+                            notResponding(channel)
+                        } else if let message = live.player.message {
                             failure(message)
                         }
                     } else if live.status.isMessage {
@@ -134,6 +136,21 @@
                     Browse.Logo(url: channel.logoURL, initials: Channel.initials(for: channel.name), isSelected: true)
                 }
             }
+        }
+
+        /// The launch channel failed before it played: its logo and name at
+        /// rest while the banner above the list says so. A tap shows the
+        /// error (session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list).
+        /// Full screen hides the banner, so there the error shows at once.
+        private func notResponding(_ channel: Channel) -> some View {
+            Browse.NotRespondingPicture(name: channel.name) {
+                Browse.Logo(url: channel.logoURL, initials: Channel.initials(for: channel.name), isSelected: true)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { live.player.endLaunchQuiet() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Shows the error")
+            .accessibilityAction { live.player.endLaunchQuiet() }
         }
 
         /// The error in place of the picture with Try again, and Channels

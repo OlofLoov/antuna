@@ -297,6 +297,10 @@
                 @ObservationIgnored let buffer = UITestingTimeshift()
                 private(set) var loads = 0
                 private(set) var lastFile = ""
+                /// True while a load runs. A play before the first load, or
+                /// during one, does not play, as on the real engines, where
+                /// the launch's play on becoming active waits for the stream.
+                private var opening = false
                 /// Set by multi-view, which mutes every tile but the highlighted one.
                 var muted = false
                 private let failing: Bool
@@ -316,6 +320,8 @@
 
                 func load(_ url: URL, options: PlaybackOptions) async throws {
                     loads += 1
+                    opening = true
+                    defer { opening = false }
                     lastFile = url.lastPathComponent
                     trackList.reset(options)
                     buffer.played = { [weak self] in self?.state = .playing }
@@ -323,7 +329,6 @@
                         state = .failed(.notFound)
                         throw PlaybackFailure.notFound
                     }
-                    if url.host() != UITestingTimeshift.catchupHost { buffer.loaded() }
                     if let reason = UITestingShell.tileFailure(lastFile, tile: isTile) {
                         state = .failed(reason)
                         throw reason
@@ -332,18 +337,19 @@
                         state = .failed(.unreadable)
                         throw PlaybackFailure.unreadable
                     }
-                    switch UITestingPlayback.afterLoad(url.lastPathComponent) {
-                    case .success(let next):
-                        state = next
-                    case .failure(let reason):
+                    // A stream that fails never reports playing, as a refused one does on the real engines.
+                    let outcome = UITestingPlayback.afterLoad(url.lastPathComponent)
+                    if case .failure(let reason) = outcome {
                         state = .failed(reason)
                         throw reason
                     }
+                    if url.host() != UITestingTimeshift.catchupHost { buffer.loaded() }
+                    if case .success(let next) = outcome { state = next }
                 }
 
                 func play() async {
                     if case .failed = state { return }
-                    guard UITestingPlayback.plays else { return }
+                    guard UITestingPlayback.plays, loads > 0, !opening else { return }
                     state = .playing
                     buffer.play()
                     guard UITestingPlayback.drops else { return }

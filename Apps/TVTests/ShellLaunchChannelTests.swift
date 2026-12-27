@@ -144,6 +144,147 @@ import Testing
         #expect(engine.loaded.count == 1)
     }
 
+    // MARK: session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list
+
+    /// News on source B tuned from its list at launch, failing, with both
+    /// sources loaded and the catalogue listed.
+    private func launchFailingFromTheList() async {
+        engine.failLoads = true
+        store.write(LastChannelKey(sourceID: sourceB.id, channelID: "news"))
+        model.sourcesChanged([sourceA, sourceB])
+        await wait({ loader.isWaiting(sourceA.id) && loader.isWaiting(sourceB.id) })
+        loader.finish(sourceB.id, with: [news()])
+        await wait({ model.player.failure != nil }, "the launch channel fails")
+        loader.finish(sourceA.id, with: [.fixture("a1")])
+        await wait({ model.sources.allSatisfy { $0.state != .loading } })
+        model.listed = true
+    }
+
+    @Test(
+        "session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list the overlay opens on Apple TV"
+    )
+    func overlayOpens() async {
+        await launchFailingFromTheList()
+        #expect(model.player.launchQuiet)
+        #expect(model.launchFailureWaits)
+        #expect(model.showLaunchFailure())
+        #expect(model.pickerOpen)
+        #expect(model.tuned?.id == "news", "the failed channel stays tuned for the overlay to highlight")
+        #expect(model.player.launchQuiet, "the overlay's line shows until the user acts")
+    }
+
+    @Test(
+        "session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list the overlay waits for the list"
+    )
+    func waitsForTheChannels() async {
+        engine.failLoads = true
+        await launch()
+        await wait({ model.player.failure != nil })
+        #expect(model.player.launchQuiet)
+        #expect(!model.launchFailureWaits, "sources still load")
+    }
+
+    @Test(
+        "tv-channel-overlay/select-on-the-playing-channel-does-not-restart-it select on the channel that failed at launch loads it again"
+    )
+    func selectReloads() async {
+        await launchFailingFromTheList()
+        #expect(model.showLaunchFailure())
+        let loads = engine.loaded.count
+        await model.pickFromOverlay(news())
+        await wait({ engine.loaded.count == loads + 1 }, "loaded again")
+        #expect(!model.pickerOpen)
+        await wait({ model.player.failure != nil }, "it fails again")
+        #expect(!model.player.launchQuiet, "the error shows")
+        #expect(model.liveFocus == .retry)
+    }
+
+    @Test("session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list Menu shows the error")
+    func menuShowsTheError() async {
+        await launchFailingFromTheList()
+        #expect(model.showLaunchFailure())
+        model.closePicker()
+        model.player.endLaunchQuiet()
+        #expect(model.player.message != nil)
+        #expect(model.liveFocus == .retry)
+    }
+
+    @Test(
+        "session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list the error behind other screens"
+    )
+    func notInFront() async {
+        await launchFailingFromTheList()
+        model.signInRequest = SignInRequest(id: sourceB.id, name: "B", credentialKey: "b")
+        #expect(!model.showLaunchFailure())
+        #expect(!model.pickerOpen)
+        #expect(!model.player.launchQuiet)
+    }
+
+    @Test("tvos-shell/back-to-the-last-channel-on-launch the first channel after the 10 seconds gives way the same")
+    func afterTheDeadline() async {
+        engine.failLoads = true
+        store.write(LastChannelKey(sourceID: sourceB.id, channelID: "news"))
+        model.sourcesChanged([sourceA, sourceB])
+        await wait({ loader.isWaiting(sourceA.id) && loader.isWaiting(sourceB.id) })
+        loader.finish(sourceA.id, with: [.fixture("a1")])
+        await settle()
+        #expect(engine.loaded.isEmpty, "the last channel's source has 10 seconds")
+        clock.advance(by: .seconds(11))
+        await wait({ model.player.failure != nil }, "the first channel fails")
+        #expect(model.tuned?.id == Channel.fixture("a1").id)
+        #expect(model.player.launchQuiet)
+    }
+
+    @Test(
+        "session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list Apple TV offline and login",
+        arguments: [PlaybackFailure.offline, .notAllowed])
+    func notAboutTheChannel(failure: PlaybackFailure) async {
+        engine.failure = failure
+        await launchFailingFromTheList()
+        #expect(!model.player.launchQuiet)
+        #expect(!model.launchFailureWaits)
+    }
+
+    @Test("session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list Apple TV played, then dropped")
+    func playedThenDropped() async {
+        await launch()
+        await wait({ engine.plays > 0 })
+        model.player.stateChanged(.playing)
+        model.player.stateChanged(.failed(.stoppedSendingData))
+        #expect(model.player.failure == .stoppedSendingData)
+        #expect(!model.player.launchQuiet)
+    }
+
+    @Test("session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list Apple TV after a pick")
+    func afterAPick() async {
+        await launch()
+        await wait({ engine.plays > 0 })
+        engine.failLoads = true
+        loader.finish(sourceA.id, with: [.fixture("a1")])
+        await settle()
+        await model.pick(.fixture("a1"))
+        await wait({ model.player.failure != nil })
+        #expect(!model.player.launchQuiet)
+    }
+
+    @Test("session-restore-and-recently-watched/the-fresh-list-decides on Apple TV a quiet failure tunes again quietly, then plays")
+    func quietRetune() async {
+        engine.failLoads = true
+        await launch()
+        await wait({ model.player.failure != nil })
+        #expect(model.player.launchQuiet)
+        loader.finish(sourceB.id, with: [news()])
+        await wait({ engine.loaded.count == 2 && model.player.failure != nil }, "tuned again from the list and failed again")
+        #expect(model.player.launchQuiet, "still the launch's attempt")
+
+        engine.failLoads = false
+        model.player.retry()
+        await wait({ engine.plays > 0 })
+        model.player.stateChanged(.playing)
+        #expect(!model.player.atLaunch)
+        #expect(!model.player.launchQuiet)
+    }
+
     // MARK: session-restore-and-recently-watched/what-is-saved-for-launch-holds-no-login
 
     @Test("session-restore-and-recently-watched/what-is-saved-for-launch-holds-no-login the file never holds the login")

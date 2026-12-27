@@ -22,6 +22,10 @@
                         Browse.FailureBanner(text: banner, retry: live.retry, dismiss: live.dismissBanner)
                             .padding(EdgeInsets(top: 16, leading: 16, bottom: 0, trailing: 16))
                     }
+                    if live.launchBannerShows {
+                        LiveLaunchBanner()
+                            .padding(EdgeInsets(top: banner == nil ? 16 : 8, leading: 16, bottom: 0, trailing: 16))
+                    }
                     Browse.ListHeader(title: live.catalogue.label(of: live.group), count: "\(count) channels") {
                         leading
                     } filter: {

@@ -58,10 +58,42 @@
         /// back on the picture.
         func failureChanged(_ failed: Bool) {
             switch focus {
-            case .picture where failed: focus = .retry
+            // A launch channel that failed opens the overlay instead.
+            case .picture where failed && !model.player.launchQuiet: focus = .retry
             case .retry where !failed, .signIn where !failed, .channels where !failed: focus = model.liveFocus
             default: break
             }
+        }
+
+        /// The launch channel failed before it played: the overlay opens on
+        /// it the way select on the picture does, or the error shows when
+        /// something else is open
+        /// (session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list).
+        func showLaunchFailure() {
+            guard model.showLaunchFailure() else { return }
+            numbers.cancel()
+            zapBar.dismiss()
+            focus = .overlay(overlay.open(catalogue, playing: model.tuned))
+        }
+
+        /// Menu with the overlay open closes it. On the overlay a failed
+        /// launch channel opened, the error shows with Try again focused.
+        func closeOverlay() {
+            model.closePicker()
+            guard model.player.launchQuiet else {
+                focus = model.liveFocus
+                return
+            }
+            model.player.endLaunchQuiet()
+            // Once the error is on screen its Try again takes focus.
+            Task { focus = model.liveFocus }
+        }
+
+        /// The overlay's line while the launch channel is not responding,
+        /// over the dark ground in place of the error (`TV-Overlay-NotResponding`).
+        var launchLine: LocalizedStringResource? {
+            guard model.player.launchQuiet, let channel = model.tuned else { return nil }
+            return "\(channel.name) isn't responding. Select it to try again."
         }
 
         /// Channels on the error opens the overlay the way select on the

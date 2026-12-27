@@ -283,11 +283,7 @@
                 // the screen however it got there; turning it upright returns
                 // to the list (live-tv-on-iphone-ipad-mac/sideways-on-iphone-fills-the-screen).
                 .onChange(of: sidewaysLive, initial: true) { old, new in
-                    if new.sideways, new.channel != nil {
-                        live.setFullScreen(true)
-                    } else if old.sideways, !new.sideways {
-                        live.setFullScreen(false)
-                    }
+                    if let on = SidewaysLive.fullScreen(from: old, to: new) { live.setFullScreen(on) }
                 }
             #endif
         }
@@ -312,14 +308,28 @@
                 SidewaysLive(
                     sideways: selection == .live && verticalSizeClass == .compact && UIDevice.current.userInterfaceIdiom == .phone
                         && playback.playing == nil,
-                    channel: live.playing)
+                    channel: live.playing, launchQuiet: live.player.launchQuiet)
             }
         #endif
     }
 
-    private struct SidewaysLive: Equatable {
+    /// What full screen on a sideways iPhone depends on.
+    struct SidewaysLive: Equatable {
         let sideways: Bool
         let channel: Channel?
+        /// The launch channel failed and the list stands in for its error.
+        var launchQuiet = false
+
+        /// True to fill the screen, false to leave full screen, nil to
+        /// leave it as it is. A launch channel that failed keeps the list
+        /// and its banner on screen until it plays
+        /// (live-tv-on-iphone-ipad-mac/sideways-on-iphone-fills-the-screen).
+        static func fullScreen(from old: Self, to new: Self) -> Bool? {
+            if new.launchQuiet { return false }
+            if new.sideways, new.channel != nil { return true }
+            if old.sideways, !new.sideways { return false }
+            return nil
+        }
     }
 
     /// Every iPhone reads as compact width in either orientation, so the

@@ -84,6 +84,9 @@ final class PlayerModel {
     private(set) var failure: PlaybackFailure?
     /// When the failed attempt happened.
     private(set) var failedAt: Date?
+    /// The channel on screen is the one the app tuned by itself at launch,
+    /// it has not played, and the user has done nothing since.
+    private(set) var atLaunch = false
     /// The stream's audio and subtitle tracks, as last reported.
     var tracks = TrackList.empty
     /// The picture and sound format, nil until the first frame.
@@ -229,6 +232,25 @@ final class PlayerModel {
 
     static let unnamedSource = "The provider"
 
+    /// The launch channel failed about itself before it played, with no
+    /// press since: the screen shows its list in place of the error, and
+    /// `failure` stays set for when the error shows
+    /// (session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list).
+    var launchQuiet: Bool {
+        atLaunch && failure?.isAboutTheChannel == true
+    }
+
+    /// The tune just made was the app's own at launch. Call after `tuned(_:)`.
+    func tunedAtLaunch() {
+        atLaunch = subject != nil
+    }
+
+    /// The user touched the picture, closed the banner or pressed Menu:
+    /// a failure from here on shows its error.
+    func endLaunchQuiet() {
+        atLaunch = false
+    }
+
     // MARK: Engine
 
     /// Follows the engine's state, tracks and picture format until the
@@ -269,7 +291,10 @@ final class PlayerModel {
             // (timeshift-catch-up-and-start-over/when-the-provider-s-catch-up-fails).
             guard !timeshift.ignoresFailures else { return stopWaiting() }
             fail(reason)
-        case .playing, .paused, .idle, .ended:
+        case .playing:
+            atLaunch = false
+            stopWaiting()
+        case .paused, .idle, .ended:
             stopWaiting()
         }
     }
@@ -295,6 +320,7 @@ final class PlayerModel {
             airPlayTuned(new?.channel)
         }
         subject = new
+        atLaunch = false
         clearFailure()
         stopWaiting()
         if new != nil { startWaiting() }
@@ -313,6 +339,7 @@ final class PlayerModel {
     func retry() {
         guard let subject else { return }
         dependencies.log.write("retry")
+        atLaunch = false
         clearFailure()
         stopWaiting()
         waiting = .spinner

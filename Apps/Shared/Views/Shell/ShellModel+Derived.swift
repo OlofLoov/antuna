@@ -32,6 +32,12 @@
             return player.failure == nil ? .picture : .retry
         }
 
+        /// The launch channel failed before it played and no channels are
+        /// still on their way, so the overlay can open on it.
+        var launchFailureWaits: Bool {
+            player.launchQuiet && !channelsPending
+        }
+
         /// The picture or the guide dims while the highlight is in the tab bar over them.
         var dimmed: Bool { barFocused && tab.showsPicture }
 

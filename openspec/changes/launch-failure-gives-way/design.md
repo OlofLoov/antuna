@@ -48,6 +48,6 @@ The scripted engine behind `-ui-testing-shell` used to report playing when the s
 - `Browse.NotRespondingPicture`, identifier `browse.player.notResponding`
 - Banner `browse.banner.notResponding` with `.text`, `.retry`, `.dismiss`
 - `ChannelOverlay.Notice`, identifier `overlay.notice`; `ChannelOverlayView.notice`
-- Strings: "%@ isn't responding", "%@ isn't responding. Select it to try again."
+- Strings: "%@ isn't responding", "%@ isn't responding. Select it to try again.", and the resting picture's VoiceOver hint "Shows the error"
 - `RootView`'s `SidewaysLive.fullScreen(from:to:)`
 - Tests: `PlaybackFailureTests` in AntennaCore, `LiveLaunchFailureTests` (an extension of `LiveLaunchChannelTests`), `ShellLaunchChannelTests`, `PlayerErrorUITests.testALaunchChannelThatFailsGivesWayToTheList`, `PlayerErrorTVUITests.testALaunchChannelThatFailsOpensTheOverlay`
