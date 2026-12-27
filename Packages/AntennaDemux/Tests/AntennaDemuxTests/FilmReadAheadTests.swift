@@ -37,7 +37,10 @@ import Testing
         let reader = film.reader()
         var offset = 0
         try harness.check(reader, from: &offset, count: 10 << 20)
-        #expect(await eventually { film.heldAhead >= 2 << 20 }, "ahead \(film.heldAhead), held \(film.held), offset \(offset)")
+        // The download rests at 2 MB ahead and starts again below 1 MB, so a
+        // reader that stops between the two leaves it resting with less than 2 MB.
+        #expect(await eventually { !film.isFetching }, "ahead \(film.heldAhead), held \(film.held), offset \(offset)")
+        #expect(film.heldAhead >= 1 << 20, "ahead \(film.heldAhead)")
         let asked = await harness.server.requests(for: "/film.mkv").count
         offset -= 1 << 20
         #expect(reader.seek(to: offset))
@@ -48,6 +51,27 @@ import Testing
         #expect(reader.seek(to: offset))
         try harness.check(reader, from: &offset, count: 3 << 20)
         #expect(await eventually { film.held.lowerBound >= 40 << 20 }, "held \(film.held)")
+        film.discard()
+        await harness.stop()
+    }
+
+    /// A reader that stopped with less than 2 MB ahead but more than 1 MB
+    /// left the nightly run waiting for 2 MB that never came.
+    @Test("playback-engine/films-read-ahead-to-disk the download rests between its marks and asks for nothing")
+    func restsBetweenItsMarks() async throws {
+        let harness = try await RingHarness(length: 48 << 20)
+        let film = try #require(harness.film)
+        let reader = film.reader()
+        var offset = 0
+        try harness.check(reader, from: &offset, count: 64 << 10)
+        #expect(await eventually { !film.isFetching })
+        #expect(film.heldAhead >= 2 << 20, "ahead \(film.heldAhead)")
+        try harness.check(reader, from: &offset, count: 768 << 10)
+        let asked = await harness.server.requests(for: "/film.mkv").count
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!film.isFetching)
+        #expect(film.heldAhead < 2 << 20, "ahead \(film.heldAhead)")
+        #expect(await harness.server.requests(for: "/film.mkv").count == asked)
         film.discard()
         await harness.stop()
     }
