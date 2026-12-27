@@ -73,18 +73,21 @@
             guard model.showLaunchFailure() else { return }
             numbers.cancel()
             zapBar.dismiss()
-            focus = .overlay(overlay.open(catalogue, playing: model.tuned))
+            let target = overlay.open(catalogue, playing: model.tuned)
+            focus = .overlay(target)
+            // Nothing held focus while the channel was quiet, so on tvOS 26 the
+            // focus engine gives the new overlay to its group column before the
+            // rows are there. Once they are, the highlight goes to the channel.
+            Task { focus = .overlay(target) }
         }
 
         /// Menu with the overlay open closes it. On the overlay a failed
         /// launch channel opened, the error shows with Try again focused.
         func closeOverlay() {
-            model.closePicker()
-            guard model.player.launchQuiet else {
+            guard model.closeOverlay() else {
                 focus = model.liveFocus
                 return
             }
-            model.player.endLaunchQuiet()
             // Once the error is on screen its Try again takes focus.
             Task { focus = model.liveFocus }
         }

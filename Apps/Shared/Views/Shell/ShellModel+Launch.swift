@@ -83,6 +83,15 @@
             return true
         }
 
+        /// Menu with the overlay open closes it. On the overlay the failed
+        /// launch channel opened, the quiet ends too, so the error shows; true then.
+        func closeOverlay() -> Bool {
+            closePicker()
+            guard player.launchQuiet else { return false }
+            player.endLaunchQuiet()
+            return true
+        }
+
         /// Saves `channel`, the new last channel, for the next launch, or
         /// clears what was saved when it cannot be saved.
         func saveForLaunch(_ channel: Channel) {

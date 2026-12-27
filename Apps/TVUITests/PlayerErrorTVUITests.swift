@@ -16,13 +16,16 @@ final class PlayerErrorTVUITests: XCTestCase {
 
     /// The channel tuned at launch fails, which opens the overlay on it
     /// (session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list);
-    /// Menu closes it and shows the error.
+    /// Menu closes it and shows the error with Try again focused.
     func launchFailing(_ reason: String, only files: String? = nil) {
         launchToTheOverlay(reason, only: files)
         remote.press(.menu)
         XCTAssertTrue(element("player.error").waitForExistence(timeout: 5), "no error")
+        expect(element("player.retry"), "hasFocus == true")
     }
 
+    /// Launches with every first load failing for `reason` and waits for the
+    /// overlay to open with the failed channel, a1, highlighted.
     func launchToTheOverlay(_ reason: String, only files: String? = nil) {
         app = XCUIApplication()
         app.launchArguments = ["-ui-testing-shell", "channels"]
@@ -30,6 +33,13 @@ final class PlayerErrorTVUITests: XCTestCase {
         app.launchEnvironment["UITESTING_FAIL_ONLY"] = files
         app.launchInEnglish()
         XCTAssertTrue(element("overlay.root").waitForExistence(timeout: 15), "the overlay never opened on the failed launch channel")
+        expect(launchRow, "hasFocus == true")
+    }
+
+    /// a1's row in the overlay.
+    var launchRow: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "overlay.channel."))
+            .matching(NSPredicate(format: "label CONTAINS %@", "Channel a1")).firstMatch
     }
 
     // session-restore-and-recently-watched/a-channel-that-fails-at-launch-gives-way-to-the-list
@@ -39,8 +49,7 @@ final class PlayerErrorTVUITests: XCTestCase {
 
         XCTAssertEqual(element("overlay.notice").label, "Channel a1 isn't responding. Select it to try again.")
         XCTAssertFalse(element("player.error").exists, "the error waits behind the overlay")
-        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "overlay.channel."))
-        expect(rows.matching(NSPredicate(format: "label CONTAINS %@", "Channel a1")).firstMatch, "hasFocus == true")
+        expect(launchRow, "hasFocus == true")
 
         remote.press(.select)
 

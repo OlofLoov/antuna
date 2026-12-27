@@ -242,6 +242,9 @@ final class PlayerModel {
 
     /// The tune just made was the app's own at launch. Call after `tuned(_:)`.
     func tunedAtLaunch() {
+        #if DEBUG
+            if UITestingRecents.errorAtLaunch { return }
+        #endif
         atLaunch = subject != nil
     }
 
