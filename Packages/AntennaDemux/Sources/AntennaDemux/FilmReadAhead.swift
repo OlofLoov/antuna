@@ -172,6 +172,16 @@ final class FilmReadAhead: @unchecked Sendable {
         condition.withLock { lower..<upper }
     }
 
+    /// True while the download still has bytes to fetch before it rests.
+    /// It fills up to `aheadTarget` and starts again below `refillMark`.
+    var isFetching: Bool {
+        condition.withLock {
+            guard !closed, failure == nil, upper < length, sideReads == 0 else { return false }
+            let ahead = upper - playPosition
+            return ahead < (filling ? aheadTarget : refillMark)
+        }
+    }
+
     /// Stops the download and deletes the file once its thread ends.
     func discard() {
         let open = condition.withLock {
