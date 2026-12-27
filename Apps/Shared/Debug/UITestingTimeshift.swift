@@ -52,9 +52,10 @@
 
         func resume(at date: Date?) throws {
             guard parked else { throw SeekRefusal.live }
+            moveOn()
             parked = false
             recording = .recording
-            playhead = date.map { max($0, start) } ?? Date()
+            playhead = date.map { max($0, start) } ?? clock()
             playing = true
             publish()
         }
@@ -64,21 +65,27 @@
         }
 
         let cast = Broadcast(TimeshiftStatus.off)
+        /// The time, a stand-in in tests.
+        var clock: @MainActor () -> Date = { Date() }
         /// Called when the script starts playback by itself.
         var played: @MainActor () -> Void = {}
         private var start = Date()
-        private var playhead = Date()
+        /// The moment on screen. While playing it moves on with the clock, so
+        /// a main thread held up by a slow runner does not leave it behind live.
+        private(set) var playhead = Date()
         private var playing = false
+        private var lastMove = Date()
         private var notices = 0
         private var recording = TimeshiftStatus.Recording.off
         private var ticker: Task<Void, Never>?
         private var scripted: Task<Void, Never>?
 
-        func loaded() {
-            guard let script = Self.script else { return }
-            let now = Date()
+        func loaded(script: Script? = UITestingTimeshift.script) {
+            guard let script else { return }
+            let now = clock()
             start = now.addingTimeInterval(-Self.minutes * 60)
             playhead = now
+            lastMove = now
             playing = false
             switch script {
             case .none: recording = .cannotRecord
@@ -96,6 +103,7 @@
         }
 
         func play() {
+            moveOn()
             playing = true
             if Self.script == .fail, scripted == nil {
                 scripted = Task { [weak self] in
@@ -107,6 +115,7 @@
         }
 
         func pause() {
+            moveOn()
             playing = false
             guard Self.script == .full else { return publish() }
             scripted?.cancel()
@@ -125,22 +134,32 @@
         }
 
         func seek(to date: Date) {
-            playhead = min(max(date, start), Date())
+            moveOn()
+            playhead = min(max(date, start), clock())
             publish()
         }
 
         func seekToLive() {
-            playhead = Date()
+            moveOn()
+            playhead = clock()
             publish()
         }
 
         private func tick() {
-            if playing { playhead = min(Date(), playhead.addingTimeInterval(0.25)) }
+            moveOn()
             publish()
         }
 
+        /// Moves the playhead on by the time since it last moved, when playing.
+        private func moveOn() {
+            let now = clock()
+            if playing { playhead = min(now, playhead.addingTimeInterval(now.timeIntervalSince(lastMove))) }
+            lastMove = now
+        }
+
         private func runOut() {
-            start = Date().addingTimeInterval(-Self.minutes * 60)
+            moveOn()
+            start = clock().addingTimeInterval(-Self.minutes * 60)
             playhead = start
             playing = true
             say(.bufferFull)
@@ -148,9 +167,10 @@
         }
 
         private func failWrite() {
-            let behind = Date().timeIntervalSince(playhead) > 10
+            moveOn()
+            let behind = clock().timeIntervalSince(playhead) > 10
             recording = .stopped
-            playhead = Date()
+            playhead = clock()
             say(.storageFull(wasBehind: behind))
         }
 
@@ -166,7 +186,7 @@
             guard recording == .recording else {
                 return cast.send(TimeshiftStatus(recording: recording, notice: lastNotice, noticeCount: notices))
             }
-            let window = TimeshiftWindow(start: start, end: Date())
+            let window = TimeshiftWindow(start: start, end: clock())
             cast.send(TimeshiftStatus(recording: recording, window: window, playhead: playhead, notice: lastNotice, noticeCount: notices))
         }
     }
