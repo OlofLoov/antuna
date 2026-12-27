@@ -203,6 +203,12 @@ The system SHALL close the overlay without restarting the stream when the user s
 - **WHEN** the user selects it in the overlay
 - **THEN** a paused stream resumes, and one that failed or never started is loaded again
 
+#### Scenario: The channel that failed at launch
+- **GIVEN** the overlay opened by itself because the launch channel failed, with that channel highlighted
+- **WHEN** the user selects it
+- **THEN** the overlay closes, the spinner shows and the channel loads again
+- **AND** if it fails again the error shows with Try again focused
+
 ### Requirement: Menu closes without changing anything
 The system SHALL close the overlay on Menu, keep the same channel playing and the same channel up and down group, and SHALL NOT also take the user out of the player.
 

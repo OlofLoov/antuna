@@ -107,6 +107,11 @@ The system SHALL play the current profile's last channel on this Apple TV full s
 - **WHEN** they open Antuna
 - **THEN** the last channel plays full screen as when the last watch was a channel, or the first channel of the first source to load
 
+#### Scenario: The last channel fails at launch
+- **GIVEN** the channel tuned at launch, the last one or the first one after the 10 seconds, fails before it played
+- **WHEN** Live is in front with nothing open over the picture
+- **THEN** the channel overlay opens on that channel instead of the error, as "A channel that fails at launch gives way to the list" in session-restore-and-recently-watched says
+
 ### Requirement: Menu shows the tab bar over the picture
 The system SHALL dim the picture and show the tab bar with Live highlighted when the user presses Menu over a full-screen channel with nothing else on screen, keeping the video playing, or failed.
 

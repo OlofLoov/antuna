@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: A failed stream says what went wrong
-The system SHALL replace the picture of a failed channel with a title, a plain explanation naming the source, a "Try again" button and, on Live, a "Channels" button unless the groups are already on screen or "Sign in" takes its place, close any panel, picker or Picture in Picture window first, and keep the channel name visible on iPhone, iPad and Mac. The one exception is a channel the app tuned by itself at launch that fails before it played, which gives way to the list as "A channel that fails at launch gives way to the list" in session-restore-and-recently-watched says.
+The system SHALL replace the picture of a failed channel with a title, a plain explanation naming the source, a "Try again" button and, on Live, a "Channels" button unless the groups are already on screen or "Sign in" takes its place, close any panel, picker or Picture in Picture window first, and keep the channel name visible on iPhone, iPad and Mac. A launch channel that fails before it played gives way to the list first.
 
 #### Scenario: The error screen
 - **GIVEN** a channel whose playback has failed
