@@ -38,8 +38,9 @@ enum PictureCheck {
     /// Plays `file` through a run into recording renderers and decodes what
     /// reached the video one.
     /// With `startAt`, the file is read as a film that can skip and starts
-    /// there, as when it resumes.
-    static func run(_ file: URL, startAt: CMTime? = nil) async throws -> Outcome {
+    /// there, as when it resumes, or at the keyframe before it with
+    /// `landsOnKeyframe`, as a step of fast-forward does.
+    static func run(_ file: URL, startAt: CMTime? = nil, landsOnKeyframe: Bool = false) async throws -> Outcome {
         let data = try Data(contentsOf: file)
         let bytes = MemoryBytes(data, canSeek: startAt != nil)
         var timebase: CMTimebase?
@@ -53,7 +54,7 @@ enum PictureCheck {
         let ended = Flag()
         run.start(
             ready: { _ in }, startAt: startAt, options: PlaybackOptions(isLive: startAt == nil ? nil : false),
-            ended: { _ in ended.set() })
+            landsOnKeyframe: landsOnKeyframe, ended: { _ in ended.set() })
         let deadline = ContinuousClock.now + .seconds(30)
         while !ended.value, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         // The feeds hand buffers over on their own queues.

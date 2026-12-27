@@ -307,7 +307,28 @@ final class AVPlayerEngine: PlaybackEngine {
 
     // MARK: Seek
 
+    /// Moves a film to `time`, within `seekTolerance`. Throws
+    /// `CancellationError` when a newer seek or load replaced this one
+    /// before it finished.
     func seek(to time: Duration) async throws {
+        _ = try await move(to: time, before: Self.seekTolerance, after: Self.seekTolerance)
+    }
+
+    /// Moves a film to the whole picture at or before `time`, as a step of
+    /// fast-forward or rewind does, and returns the time it shows
+    /// (player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode).
+    func seekToKeyframe(near time: Duration) async throws -> Duration {
+        try await move(to: time, before: .positiveInfinity, after: .zero)
+    }
+
+    private func move(to time: Duration, before: CMTime, after: CMTime) async throws -> Duration {
+        // A pause while loading or reconnecting closed the stream; the move
+        // sets where play opens it again.
+        if stream == nil, reopensOnPlay, state == .paused, let request, request.options.isLive != true {
+            self.request?.options.startPosition = time
+            positionCast.send(PlaybackPosition(time: time, duration: positionCast.value.duration, isLive: false, canSkip: true))
+            return time
+        }
         guard let stream, let item = player.currentItem else { throw SeekRefusal.notSeekable }
         guard !stream.isLive else { throw SeekRefusal.live }
         // A ready item of a server that skips can move even while its
@@ -316,10 +337,13 @@ final class AVPlayerEngine: PlaybackEngine {
         let target = CMTime(seconds: time.seconds, preferredTimescale: 600)
         if item.duration.isNumeric, target >= item.duration {
             finish()
-            return
+            return .seconds(item.duration.seconds)
         }
-        await item.seek(to: target, toleranceBefore: Self.seekTolerance, toleranceAfter: Self.seekTolerance)
+        let finished = await item.seek(to: target, toleranceBefore: before, toleranceAfter: after)
+        guard finished, player.currentItem === item else { throw CancellationError() }
         publishPosition(onlyWhilePlaying: false)
+        let now = item.currentTime()
+        return now.isNumeric ? .seconds(now.seconds) : time
     }
 
     // MARK: Streams

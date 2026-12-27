@@ -363,6 +363,12 @@ extension AVPlayerEngine {
             let opened = try await open(previous.url, options: previous.options, startAt: resume, generation: mine)
             guard generation == mine else { return }
             stream = opened
+            // A title the viewer paused before it dropped stays paused.
+            guard wantsPlay else {
+                set(.paused)
+                publishPosition(onlyWhilePlaying: false)
+                return
+            }
             player.play()
             // An item that opened but never plays counts as another drop
             // after the stall budget (playback-engine/a-dropped-channel-reconnects).

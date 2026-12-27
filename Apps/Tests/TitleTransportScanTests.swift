@@ -56,12 +56,13 @@ import Testing
 
         clock.advance(.seconds(5))
         #expect(await eventually { engine.seeks.last == .seconds(610) }, "the picture follows at twice real time")
-        #expect(transport.times.elapsed == "10:10")
+        #expect(await eventually { transport.times.elapsed == "10:10" }, "the bar shows the picture")
 
         transport.skip(forward: true)
         #expect(transport.scan?.speed == 3, "a click while scanning steps the speed")
         clock.advance(.seconds(2))
         #expect(await eventually { engine.seeks.last == .seconds(616) })
+        #expect(await eventually { transport.times.elapsed == "10:16" })
 
         transport.playPause()
         #expect(!transport.isScanning)

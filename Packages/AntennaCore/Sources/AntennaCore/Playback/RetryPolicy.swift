@@ -45,6 +45,14 @@ public struct RetryPolicy: Sendable {
         },
         retries: tune.retries)
 
+    /// A film opened again for a skip or a step of fast-forward, right
+    /// after its last connection closed. A refusal or a timeout gets the
+    /// switch's one more try, since a provider that allows one connection
+    /// can still hold the one just closed, but the waits are short, as the
+    /// viewer waits on each one.
+    public static let seek = RetryPolicy(
+        delays: [.milliseconds(250), .milliseconds(500)], retriesOnce: tuneAfterSwitch.retriesOnce, retries: tune.retries)
+
     /// How soon after a close on the same server a start counts as a switch.
     public static let switchWindow = Duration.seconds(3)
 

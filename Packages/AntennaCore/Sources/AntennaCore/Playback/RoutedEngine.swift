@@ -224,6 +224,11 @@ public actor RoutedEngine: PlaybackEngine {
         try await active.seek(to: time)
     }
 
+    public func seekToKeyframe(near time: Duration) async throws -> Duration {
+        guard let active else { throw SeekRefusal.notSeekable }
+        return try await active.seekToKeyframe(near: time)
+    }
+
     public func seek(to date: Date) async throws {
         guard let active else { throw SeekRefusal.live }
         try await active.seek(to: date)

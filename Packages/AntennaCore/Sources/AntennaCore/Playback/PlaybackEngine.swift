@@ -39,6 +39,12 @@ public protocol PlaybackEngine: AnyObject, Sendable {
     /// films whose server cannot skip.
     func seek(to time: Duration) async throws
 
+    /// Moves a film to the whole picture at or before `time`, as one step
+    /// of fast-forward or rewind, and returns once that picture shows, with
+    /// its time from the film's start. Throws as `seek(to:)` does, and the
+    /// `PlaybackFailure` when the film cannot be read there.
+    func seekToKeyframe(near time: Duration) async throws -> Duration
+
     /// Picks an audio track by its id from `tracks()`.
     func selectAudio(_ id: MediaTrack.ID) async
 
@@ -104,6 +110,12 @@ extension PlaybackEngine {
 }
 
 extension PlaybackEngine {
+    /// Engines that cannot stop at a whole picture move to `time` itself.
+    public func seekToKeyframe(near time: Duration) async throws -> Duration {
+        try await seek(to: time)
+        return time
+    }
+
     public func handOver() async {
         await stop()
     }

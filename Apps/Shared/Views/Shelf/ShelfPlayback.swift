@@ -123,7 +123,7 @@ final class ShelfPlayback {
     }
     @ObservationIgnored private var activity: ShelfActivity?
     /// The address and options the title on screen loaded with.
-    @ObservationIgnored private var request: (url: URL, options: PlaybackOptions)?
+    @ObservationIgnored private(set) var request: (url: URL, options: PlaybackOptions)?
     /// The source the title on screen plays from, for Try again and the error's wording.
     @ObservationIgnored private var source: SourceDescriptor?
     @ObservationIgnored private var library: ShelfLibrary?
@@ -225,7 +225,8 @@ final class ShelfPlayback {
         let engine = engine
         let transport = TitleTransport(
             .init(
-                engine: engine, seek: { [weak self] in await self?.seek(to: $0) ?? false }, hold: dependencies.controlsHold,
+                engine: engine, seek: { [weak self] in await self?.seek(to: $0) ?? false },
+                scanMove: { [weak self] in await self?.scanMove(to: $0) ?? .replaced }, hold: dependencies.controlsHold,
                 input: { [weak self] in self?.noteInput() }))
         self.transport = transport
         resetUpNext()
@@ -341,32 +342,11 @@ final class ShelfPlayback {
         }
     }
 
-    /// Moves the title on screen to `time` and saves it as the place to
-    /// resume. A title that already ended opens again from `time` and
-    /// plays. Returns false when its server cannot skip
-    /// (player-controls-and-playback-errors/move-around-in-a-movie-or-episode).
-    func seek(to time: Duration) async -> Bool {
-        guard let playing, let request else { return false }
-        if case .ended = await engine.state {
-            var options = request.options
-            options.startPosition = time
-            do {
-                try await engine.load(request.url, options: options)
-            } catch {
-                return true
-            }
-            guard self.playing == playing else { return true }
-            await engine.play()
-        } else {
-            do {
-                try await engine.seek(to: time)
-            } catch {
-                return false
-            }
-        }
-        guard self.playing == playing else { return true }
-        if let saved = saving.moved(to: time, at: dependencies.clock()) { save(saved, playing) }
-        return true
+    /// Saves `time` as the place to resume after a move, while `target` is
+    /// still the title on screen.
+    func moved(to time: Duration, in target: Target) {
+        guard playing == target, let saved = saving.moved(to: time, at: dependencies.clock()) else { return }
+        save(saved, target)
     }
 
     private func save(_ position: PlaybackPosition, _ target: Target) {

@@ -8,8 +8,15 @@ public struct HeldPress: Sendable {
     public static let releaseWindow = Duration.milliseconds(1500)
 
     private var heldAt: ContinuousClock.Instant?
+    private let remembersUntilRelease: Bool
 
-    public init() {}
+    /// With `remembersUntilRelease`, the click that ends a hold is its
+    /// release however long the hold lasted, for a control whose release
+    /// always reaches it as a click. Otherwise only a click within
+    /// `releaseWindow` of the hold is.
+    public init(remembersUntilRelease: Bool = false) {
+        self.remembersUntilRelease = remembersUntilRelease
+    }
 
     /// A hold of the press acted at `now`.
     public mutating func held(at now: ContinuousClock.Instant = .now) {
@@ -17,10 +24,11 @@ public struct HeldPress: Sendable {
     }
 
     /// True once, for the click that ends a hold. Any later click, or one
-    /// past the release window, is a click of its own.
+    /// past the release window when the press does not remember until its
+    /// release, is a click of its own.
     public mutating func takeRelease(at now: ContinuousClock.Instant = .now) -> Bool {
         defer { heldAt = nil }
         guard let heldAt else { return false }
-        return now - heldAt < Self.releaseWindow
+        return remembersUntilRelease || now - heldAt < Self.releaseWindow
     }
 }
