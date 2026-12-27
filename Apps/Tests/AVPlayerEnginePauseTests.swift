@@ -68,6 +68,40 @@ import Testing
         await harness.stop()
     }
 
+    /// A pause while the film loaded closed its stream, and a skip then said
+    /// the stream could not skip.
+    @Test(
+        "player-controls-and-playback-errors/move-around-in-a-movie-or-episode a skip after a pause while loading moves the open"
+    )
+    func skipAfterAPauseWhileLoading() async throws {
+        let server = try FixtureServer()
+        let base = try await server.start()
+        await server.always("/hls/index.m3u8", .status(503))
+        // Each retry waits long enough to pause during the load.
+        let engine = AVPlayerEngine(sleep: { _ in try await Task.sleep(for: .seconds(2)) })
+        let position = Recorded(await engine.position())
+        let loading = Task { try? await engine.load(base.appending(path: "hls/index.m3u8"), options: PlaybackOptions(isLive: false)) }
+        #expect(await eventually { engine.state == .loading })
+        await engine.pause()
+        #expect(engine.state == .paused)
+        try await engine.seek(to: .seconds(3))
+        #expect(await eventually { position.last?.time == .seconds(3) }, "the bar shows the skip")
+        await loading.value
+        await server.serveEverything()
+        let before = position.values.count
+        await engine.play()
+        #expect(await eventually { engine.state == .playing })
+        // Opening again sends zero first; from the start it would take 2.5 seconds of play to get there.
+        let played = { position.values.dropFirst(before).filter { $0.time > .zero } }
+        #expect(
+            await eventually(timeout: .seconds(1.5)) { played().contains { $0.time >= .seconds(2.5) } },
+            "it opens at the skip, not at the start")
+        #expect(!played().contains { $0.time < .seconds(2) })
+        position.cancel()
+        await engine.stop()
+        await server.stop()
+    }
+
     @Test("playback-engine/pause-and-play-again nothing happens with nothing to pause or play")
     func nothingToPause() async throws {
         let harness = try await PlayerHarness()

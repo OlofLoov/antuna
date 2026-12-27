@@ -15,6 +15,10 @@ final class TitleTransport {
         var engine: any PlaybackEngine
         /// Moves the title to a time and returns false when its server cannot skip.
         var seek: @MainActor (Duration) async -> Bool
+        /// One step of fast-forward or rewind: moves to the whole picture at
+        /// or before a time and says where it landed. Without it a step moves
+        /// with `seek` and lands on the time asked.
+        var scanMove: (@MainActor (Duration) async -> Moved)?
         /// How long the controls stay after an input while the title plays.
         var hold = TitleTransport.hold
         var sleep: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
@@ -43,15 +47,14 @@ final class TitleTransport {
     /// The last position the engine reported.
     private(set) var position = PlaybackPosition.zero
     private(set) var state = PlaybackState.loading
-    /// Where a skip goes, until the engine is there.
+    /// Where a skip goes, until the engine is there. Skips pressed while a
+    /// move is on its way count from it.
     private(set) var pending: Duration?
     /// The time a drag or a slide points at, nil when none.
     private(set) var target: Duration?
     private(set) var controlsShown = true
     /// The fast-forward or rewind running, nil when none.
     private(set) var scan: TitleScan?
-    /// The scan's time as last shown, updated every `scanTick`.
-    private(set) var scanTime: Duration?
     /// A line said for a few seconds after a refused skip.
     private var said: LocalizedStringResource?
     /// Keeps the controls up while a track list is open or VoiceOver runs.
@@ -64,7 +67,10 @@ final class TitleTransport {
     @ObservationIgnored private let dependencies: Dependencies
     @ObservationIgnored private var hiding: Task<Void, Never>?
     @ObservationIgnored private var noticeTimer: Task<Void, Never>?
-    @ObservationIgnored private var seeks = 0
+    /// True while a move is on its way to the engine.
+    @ObservationIgnored private var moving = false
+    /// The move to send once the one on its way lands or the title can move.
+    @ObservationIgnored private var queued: (time: Duration, thenPlay: Bool)?
     /// Where a slide on Apple TV started from.
     @ObservationIgnored private var slideBase: Duration?
     @ObservationIgnored private var lastInput = ControlsTimer.Input.touch
@@ -106,6 +112,11 @@ final class TitleTransport {
         let wasPaused = isPaused
         state = value
         if controlsShown, wasPaused != isPaused { show(after: lastInput) }
+        if case .failed = value {
+            queued = nil
+            pending = nil
+        }
+        sendQueued()
     }
 
     // MARK: Reading
@@ -116,9 +127,9 @@ final class TitleTransport {
     }
 
     /// The time the controls show: the target of a drag or slide, the
-    /// scan's, or the timeline's.
+    /// picture a scan shows, or the timeline's.
     var shownTime: Duration {
-        target ?? scanTime ?? timeline.time
+        target ?? scan?.shown ?? timeline.time
     }
 
     /// "This stream can't skip" whenever the controls show for a title
@@ -262,24 +273,44 @@ final class TitleTransport {
         show(after: .touch)
     }
 
-    /// Asks the engine for `time`, then plays when `thenPlay`. Skips in a
-    /// row count from the last one, and only the last one clears `pending`.
+    /// Asks the engine for `time`, then plays when `thenPlay`. One move is
+    /// on its way at a time: a move asked for meanwhile, or while the title
+    /// loads or reconnects, waits, and a newer one replaces it, so skips in
+    /// a row make one move to where they add up to. `pending` holds the
+    /// time until the last move lands.
     private func move(to time: Duration, thenPlay: Bool = false) {
         show(after: .touch)
         guard canSkip else {
             if thenPlay { Task { await dependencies.engine.play() } }
             return say(Self.cannotSkip)
         }
-        seeks += 1
-        let mine = seeks
+        if case .failed = state { return }
         pending = time
+        queued = (time, thenPlay || (queued?.thenPlay ?? false))
+        sendQueued()
+    }
+
+    /// Sends the move waiting, unless one is on its way or the title cannot move yet.
+    private func sendQueued() {
+        guard !moving, canMove, let next = queued else { return }
+        queued = nil
+        moving = true
+        let seek = dependencies.seek
         let engine = dependencies.engine
         Task {
-            let moved = await dependencies.seek(time)
-            if thenPlay { await engine.play() }
-            guard mine == seeks else { return }
-            pending = nil
-            if !moved { say(Self.cannotSkip) }
+            let moved = await seek(next.time)
+            if next.thenPlay { await engine.play() }
+            moving = false
+            guard moved else {
+                queued = nil
+                pending = nil
+                return say(Self.cannotSkip)
+            }
+            if queued == nil {
+                pending = nil
+            } else {
+                sendQueued()
+            }
         }
     }
 
@@ -347,19 +378,25 @@ extension TitleTransport {
     /// A held press, long press or Shift-arrow: starts a scan at 2x from
     /// the time on screen, or steps the one running. The title pauses
     /// under the scan, so there is no sound. A title that cannot skip says
-    /// so; one that ended, or has a target set, does not scan.
+    /// so. One that loads, reconnects, failed or ended does not scan, nor
+    /// one with a target set, except a target set by the touch still on
+    /// the Apple TV surface, which goes.
     func beginScan(forward: Bool) {
         guard !isScanning else { return skip(forward: forward) }
         dependencies.input()
         show(after: .touch)
         guard canSkip else { return say(Self.cannotSkip) }
-        guard !isScrubbing, state != .ended else { return }
+        guard canScan else { return }
+        if slideBase != nil {
+            target = nil
+            slideBase = nil
+        }
+        guard !isScrubbing else { return }
         scans += 1
         let mine = scans
         let timeline = timeline
         scanFromPlay = !isPaused
         scan = TitleScan(forward: forward, from: timeline.time, length: timeline.length, at: dependencies.now())
-        scanTime = timeline.time
         let engine = dependencies.engine
         scanning = Task { [weak self] in
             await engine.pause()
@@ -367,10 +404,11 @@ extension TitleTransport {
         }
     }
 
-    /// Select, play/pause, play or Space during a scan: plays from its time.
+    /// Select, play/pause, play or Space during a scan: plays from the
+    /// picture it shows, the time on the bar.
     func playFromScan() {
         guard let scan else { return }
-        let time = scan.time(at: dependencies.now())
+        let time = scan.shown
         endScan()
         move(to: time, thenPlay: true)
     }
@@ -385,17 +423,18 @@ extension TitleTransport {
         move(to: scan.origin, thenPlay: plays)
     }
 
-    /// Updates the scan's time every tick, asks for a move when its pace
-    /// allows, and stops at the start or the end.
+    /// Checks the scan every tick, asks for a move when its pace allows,
+    /// and stops at the start or the end, or when the title failed.
     private func runScan(_ mine: Int) async {
         let sleep = dependencies.sleep
         while mine == scans, var current = scan {
             // A move past the film's last picture finishes it.
             if state == .ended { return endScan() }
+            if case .failed = state { return endScan() }
             let now = dependencies.now()
-            scanTime = current.time(at: now)
             if let end = current.end(at: now) { return reached(end, of: current) }
-            if let time = current.nextMove(at: now) {
+            // A skip still on its way lands first.
+            if !moving, queued == nil, let time = current.nextMove(at: now) {
                 scan = current
                 startMove(to: time, scan: mine)
             }
@@ -403,22 +442,35 @@ extension TitleTransport {
         }
     }
 
-    /// One move of a scan. A refused move ends the scan, says so and plays
-    /// on if the title played.
+    /// One move of a scan. The bar shows the picture it lands on. A refused
+    /// move ends the scan, says so and plays on if the title played; a
+    /// failed one ends it under the error.
     private func startMove(to time: Duration, scan mine: Int) {
         let seek = dependencies.seek
+        let scanMove = dependencies.scanMove
         let engine = dependencies.engine
+        let now = dependencies.now
         Task { [weak self] in
-            let moved = await seek(time)
-            guard let self, mine == scans else { return }
-            guard moved else {
+            let moved: Moved
+            if let scanMove {
+                moved = await scanMove(time)
+            } else {
+                moved = await seek(time) ? .landed(time) : .refused
+            }
+            guard let self, mine == scans, let shown = scan?.shown else { return }
+            switch moved {
+            case .landed(let landed):
+                scan?.moveLanded(showing: landed, at: now())
+            case .replaced:
+                scan?.moveLanded(showing: shown, at: now())
+            case .refused:
                 let plays = scanFromPlay
                 endScan()
                 say(Self.cannotSkip)
                 if plays { await engine.play() }
-                return
+            case .failed:
+                endScan()
             }
-            scan?.moveLanded()
         }
     }
 
@@ -437,29 +489,6 @@ extension TitleTransport {
         scanning?.cancel()
         scanning = nil
         scan = nil
-        scanTime = nil
         show(after: .touch)
-    }
-}
-
-extension TitleTransport {
-    /// The times the controls show, at the target while one is set.
-    var times: Transport.Times {
-        let timeline = timeline
-        let shown = shownTime
-        return Transport.Times(
-            elapsed: timeline.elapsedText(at: shown), remaining: timeline.remainingText(at: shown),
-            fraction: timeline.fraction(of: shown), spoken: timeline.spokenText(at: shown))
-    }
-
-    /// The badge of the scan running, in the language of `locale`; nil when none.
-    func shownScan(_ locale: Locale) -> Transport.Scan? {
-        scan.map { Transport.Scan(forward: $0.isForward, badge: $0.badge(locale), spoken: $0.spoken(locale)) }
-    }
-
-    /// The Next episode button or the Up next card, kept away while a scan runs
-    /// (player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode).
-    func upNext(_ shown: ShelfPlayback.UpNextShown?) -> ShelfPlayback.UpNextShown? {
-        isScanning ? nil : shown
     }
 }

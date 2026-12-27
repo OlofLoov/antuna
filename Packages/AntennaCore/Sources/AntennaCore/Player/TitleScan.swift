@@ -4,13 +4,14 @@ import Foundation
 /// time (player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode).
 /// The scan's time runs from where it began at the speed on the caller's
 /// clock, kept between the start and the end of the title. The player asks
-/// the engine to move there one move at a time, at most one every
-/// `moveEvery`, always to the newest time.
+/// the engine to move there one move at a time, each `moveEvery` after the
+/// last one landed, always to the newest time. `shown` is the time of the
+/// picture the last move showed, which the bar shows and play starts from.
 public struct TitleScan: Sendable, Equatable {
     /// The speeds from fastest back to fastest forward. A step moves one
     /// rung and the ends hold; there is no 1×.
     public static let ladder = [-4, -3, -2, 2, 3, 4]
-    /// The shortest wait between the start of one move and the next.
+    /// The shortest time a move's picture stays before the next move starts.
     public static let moveEvery = Duration.milliseconds(500)
 
     /// Times real time, negative while rewinding.
@@ -22,9 +23,11 @@ public struct TitleScan: Sendable, Equatable {
     /// The scan's time at `baseAt`, moved each time the speed changes.
     private var base: Duration
     private var baseAt: ContinuousClock.Instant
-    /// The time last asked of the engine, and when.
-    private var askedTime: Duration?
-    private var askedAt: ContinuousClock.Instant?
+    /// The time of the picture the last move showed, the origin before the first.
+    public private(set) var shown: Duration
+    /// The time last asked of the engine, and when the last move landed.
+    private var askedTime: Duration
+    private var landedAt: ContinuousClock.Instant
     private var moving = false
 
     /// A scan at 2×, forward or back, from `origin` at `now`.
@@ -35,8 +38,9 @@ public struct TitleScan: Sendable, Equatable {
         base = self.origin
         baseAt = now
         // The title is already at the origin, so the first move waits for the time to run.
+        shown = self.origin
         askedTime = self.origin
-        askedAt = now
+        landedAt = now
     }
 
     public var isForward: Bool { speed > 0 }
@@ -78,23 +82,22 @@ public struct TitleScan: Sendable, Equatable {
     }
 
     /// The time to ask the engine for at `now`, nil while a move is on
-    /// its way, sooner than `moveEvery` after the last one began, or when
+    /// its way, sooner than `moveEvery` after the last one landed, or when
     /// the time has not changed since. Marks the move as on its way.
     public mutating func nextMove(at now: ContinuousClock.Instant) -> Duration? {
         guard !moving else { return nil }
         let time = time(at: now)
-        if let askedAt {
-            guard now - askedAt >= Self.moveEvery, time != askedTime else { return nil }
-        }
+        guard now - landedAt >= Self.moveEvery, time != askedTime else { return nil }
         askedTime = time
-        askedAt = now
         moving = true
         return time
     }
 
-    /// The engine finished the last move.
-    public mutating func moveLanded() {
+    /// The last move's picture shows at `now`; `time` is its time.
+    public mutating func moveLanded(showing time: Duration, at now: ContinuousClock.Instant) {
         moving = false
+        shown = TitleTimeline(time: .zero, length: length).clamped(time)
+        landedAt = now
     }
 
     // MARK: Text

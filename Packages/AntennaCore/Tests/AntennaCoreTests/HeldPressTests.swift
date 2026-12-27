@@ -23,4 +23,19 @@ struct HeldPressTests {
         let late = press.takeRelease(at: start + HeldPress.releaseWindow)
         #expect(!late)
     }
+
+    /// Holding forward 10 for three seconds started a scan, and the release,
+    /// 2.5 seconds after the hold began, counted as a tap and stepped the speed.
+    @Test(
+        "player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode the release of a 3 second hold on a button is not a tap"
+    )
+    func longHoldOnAButton() {
+        var press = HeldPress(remembersUntilRelease: true)
+        let start = ContinuousClock.now
+        press.held(at: start + .milliseconds(500))
+        let release = press.takeRelease(at: start + .seconds(3))
+        let nextTap = press.takeRelease(at: start + .seconds(4))
+        #expect(release, "the release of the hold")
+        #expect(!nextTap, "the next tap is a tap")
+    }
 }

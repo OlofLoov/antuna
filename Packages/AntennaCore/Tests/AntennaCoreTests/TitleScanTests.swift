@@ -73,26 +73,46 @@ import Testing
     }
 
     @Test(
-        "player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode one move at a time, at most one every half second, to the newest time"
+        "player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode one move at a time, half a second after the last landed, to the newest time"
     )
     func pace() {
         var scan = TitleScan(forward: true, from: .seconds(600), length: length, at: start)
         #expect(scan.nextMove(at: at(0.25)) == nil, "the title is at the origin already")
         #expect(scan.nextMove(at: at(0.5)) == .seconds(601))
         #expect(scan.nextMove(at: at(1)) == nil, "not while it is on its way")
-        scan.moveLanded()
+        scan.moveLanded(showing: .seconds(601), at: at(1))
+        #expect(scan.nextMove(at: at(1.25)) == nil, "the picture stays half a second")
         #expect(scan.nextMove(at: at(1.5)) == .seconds(603), "the newest time, not each one missed")
-        scan.moveLanded()
-        #expect(scan.nextMove(at: at(1.75)) == nil, "not sooner than half a second after the last began")
+        scan.moveLanded(showing: .seconds(603), at: at(1.5))
+        #expect(scan.nextMove(at: at(1.75)) == nil)
         #expect(scan.nextMove(at: at(2)) == .seconds(604))
         #expect(TitleScan.moveEvery == .milliseconds(500))
+    }
+
+    /// The owner saw the badge and the time run on while the picture stood
+    /// still: the time came from the clock, not from the picture.
+    @Test(
+        "player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode the shown time is the picture's, even when a move is slow"
+    )
+    func shownIsThePicture() {
+        var scan = TitleScan(forward: true, from: .seconds(600), length: length, at: start)
+        #expect(scan.shown == .seconds(600))
+        #expect(scan.nextMove(at: at(0.5)) == .seconds(601))
+        #expect(scan.shown == .seconds(600), "nothing new shows while the move is on its way")
+        // A slow server: the move takes three seconds and lands on the keyframe before the time.
+        scan.moveLanded(showing: .seconds(596), at: at(3.5))
+        #expect(scan.shown == .seconds(596))
+        #expect(scan.time(at: at(3.5)) == .seconds(607), "the time asked for keeps the speed")
+        #expect(scan.nextMove(at: at(4)) == .seconds(608))
+        scan.moveLanded(showing: .seconds(-1), at: at(4.2))
+        #expect(scan.shown == .zero, "never before the start")
     }
 
     @Test("player-controls-and-playback-errors/fast-forward-and-rewind-in-a-movie-or-episode no move when the time stands at an end")
     func noMoveAtAnEnd() {
         var scan = TitleScan(forward: false, from: .seconds(1), length: length, at: start)
         #expect(scan.nextMove(at: at(1)) == .zero)
-        scan.moveLanded()
+        scan.moveLanded(showing: .zero, at: at(1))
         #expect(scan.nextMove(at: at(2)) == nil, "the time has not changed")
     }
 

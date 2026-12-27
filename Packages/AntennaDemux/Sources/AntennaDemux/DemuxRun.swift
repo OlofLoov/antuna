@@ -48,6 +48,8 @@ final class DemuxRun: @unchecked Sendable {
 
     /// Where a film starts, counted from its beginning; nil from the start.
     private var startAt: CMTime?
+    /// Starts on the keyframe at or before `startAt`, decoding nothing hidden.
+    private var landsOnKeyframe = false
     /// The film's zero point from an earlier run of the same film, so a
     /// skip counts from where the film's first run started.
     private var knownOrigin: CMTime?
@@ -89,20 +91,6 @@ final class DemuxRun: @unchecked Sendable {
         audioFeed.close()
     }
 
-    /// Plays the sound of the container stream `stream` from `time` on the
-    /// stream's clock, the time on screen now.
-    func selectAudio(stream: Int, from time: CMTime) {
-        lock.withLock { requestedSound = (stream, time) }
-        soundRequested.signal()
-    }
-
-    /// Queues the sound that plays again from `time`, out of its ring, as
-    /// when the audio renderer dropped what it held.
-    func resendSound(from time: CMTime) {
-        lock.withLock { requestedSound = (nil, time) }
-        soundRequested.signal()
-    }
-
     /// Queues pictures again from the next keyframe on, as when the video
     /// renderer was flushed after it stopped decoding.
     func restartPictures() {
@@ -130,7 +118,8 @@ final class DemuxRun: @unchecked Sendable {
     /// `rateFound` is called once when the frame rate becomes known after
     /// the start: the start came before enough frames to tell. `options`
     /// chooses the sound and subtitles it starts with. A live run with
-    /// `resumeAfter` starts after that time, as `ShownSkip` describes.
+    /// `resumeAfter` starts after that time, as `ShownSkip` describes; a
+    /// film with `landsOnKeyframe` at the keyframe before `startAt`.
     func start(
         ready: @escaping @Sendable (Result<DemuxStart, any Error>) -> Void,
         rateFound: @escaping @Sendable (Double) -> Void = { _ in },
@@ -139,10 +128,12 @@ final class DemuxRun: @unchecked Sendable {
         origin: CMTime? = nil,
         resumeAfter: CMTime? = nil,
         options: PlaybackOptions = PlaybackOptions(),
+        landsOnKeyframe: Bool = false,
         ended: @escaping @Sendable (PlaybackFailure?) -> Void
     ) {
         self.rateFound = rateFound
         self.startAt = startAt
+        self.landsOnKeyframe = landsOnKeyframe
         self.resumeAfter = resumeAfter
         knownOrigin = origin
         self.waitsForSound = waitsForSound
@@ -188,14 +179,14 @@ final class DemuxRun: @unchecked Sendable {
         }
         defer { prepared.demuxer.close() }
         // A saved time within a film that can skip: read from the keyframe
-        // before it and show from the time itself. Otherwise the film
-        // starts at the beginning.
+        // before it and show from the time itself, or from the keyframe for
+        // a step of fast-forward. Otherwise the film starts at the beginning.
         var target: CMTime?
         if let startAt, bytes.canSeek, let length = prepared.demuxer.duration, startAt < length {
             let origin = knownOrigin ?? prepared.demuxer.seekOrigin
             if prepared.demuxer.seek(to: startAt, from: origin) {
                 seekedOrigin = origin
-                target = CMTimeAdd(origin, startAt)
+                target = landsOnKeyframe ? nil : CMTimeAdd(origin, startAt)
             } else {
                 seekFailed?()
             }
@@ -430,6 +421,20 @@ final class DemuxRun: @unchecked Sendable {
 // MARK: Sound rings and switches
 
 extension DemuxRun {
+    /// Plays the sound of the container stream `stream` from `time` on the
+    /// stream's clock, the time on screen now.
+    func selectAudio(stream: Int, from time: CMTime) {
+        lock.withLock { requestedSound = (stream, time) }
+        soundRequested.signal()
+    }
+
+    /// Queues the sound that plays again from `time`, out of its ring, as
+    /// when the audio renderer dropped what it held.
+    func resendSound(from time: CMTime) {
+        lock.withLock { requestedSound = (nil, time) }
+        soundRequested.signal()
+    }
+
     /// Keeps `packet` in its sound stream's ring, dropping what is older than `soundRing`.
     private func keep(_ packet: DemuxedPacket, in state: inout PumpState) {
         // Changed in place: a copy out of the dictionary would copy every

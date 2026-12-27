@@ -228,19 +228,22 @@ public final class DemuxEngine: PlaybackEngine {
         }
     }
 
-    /// Connects with the tune retry policy, or takes the stream kept open
-    /// ahead for `url`, and starts a run, returning once its first frame is
-    /// queued. Throws `CancellationError` when a newer load, stop or pause
-    /// replaced it.
+    /// Connects with the tune retry policy, or `retry` when given, or takes
+    /// the stream kept open ahead for `url`, and starts a run, returning
+    /// once its first frame is queued. Throws `CancellationError` when a
+    /// newer load, stop or pause replaced it.
     func open(
-        _ url: URL, options: PlaybackOptions, origin: CMTime? = nil, resumeAfter: CMTime? = nil, generation mine: Int
+        _ url: URL, options: PlaybackOptions, origin: CMTime? = nil, resumeAfter: CMTime? = nil, retry: RetryPolicy? = nil,
+        landsOnKeyframe: Bool = false, generation mine: Int
     ) async throws {
         let session = self.session
         let sleep = self.sleep
         if let reader = filmReader(for: url, options: options) {
-            return try await startRun(reader, url: url, options: options, origin: origin, generation: mine)
+            return try await startRun(
+                reader, url: url, options: options, origin: origin, landsOnKeyframe: landsOnKeyframe, generation: mine)
         }
-        let tune = RetryPolicy.tune(host: url.host(), lastClosed: lastClosed).refusals(final: refusalsAreFinal)
+        let policy = retry ?? RetryPolicy.tune(host: url.host(), lastClosed: lastClosed)
+        let tune = policy.refusals(final: refusalsAreFinal)
         let ahead = standby.removeValue(forKey: url)
         let connect = Task {
             if let ahead, let bytes = try? await ahead.value {
@@ -265,14 +268,18 @@ public final class DemuxEngine: PlaybackEngine {
             throw CancellationError()
         }
         let source = try await timeshiftSource(bytes, url: url, options: options, generation: mine)
-        try await startRun(source, url: url, options: options, origin: origin, resumeAfter: resumeAfter, generation: mine)
+        try await startRun(
+            source, url: url, options: options, origin: origin, resumeAfter: resumeAfter, landsOnKeyframe: landsOnKeyframe,
+            generation: mine)
     }
 
     /// Starts a run on `source` and returns once its first frame is queued.
-    /// A live run with `resumeAfter` starts after that moment.
+    /// A live run with `resumeAfter` starts after that moment. A film run
+    /// with `landsOnKeyframe` starts at the keyframe before its start time
+    /// and does not wait for sound.
     func startRun(
         _ source: any DemuxBytes, url: URL, options: PlaybackOptions, origin: CMTime?, resumeAfter: CMTime? = nil,
-        generation mine: Int
+        landsOnKeyframe: Bool = false, generation mine: Int
     ) async throws {
         let videoFeed = SampleFeed(renderer: videoLayer.sampleBufferRenderer, label: "video", limit: Self.videoLimit)
         let audioFeed = SampleFeed(renderer: audioRenderer, label: "audio", limit: Self.audioLimit)
@@ -295,11 +302,12 @@ public final class DemuxEngine: PlaybackEngine {
                     rateFound: { [weak self] rate in
                         Task { @MainActor in self?.frameRateFound(rate, generation: mine) }
                     },
-                    waitsForSound: !isScanning,
+                    waitsForSound: !isScanning && !landsOnKeyframe,
                     startAt: startAt,
                     origin: origin,
                     resumeAfter: resumeAfter,
                     options: options,
+                    landsOnKeyframe: landsOnKeyframe,
                     ended: { [weak self] failure in
                         Task { @MainActor in self?.bytesEnded(failure, generation: mine) }
                     })
