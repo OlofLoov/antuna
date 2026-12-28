@@ -152,12 +152,15 @@ import Testing
         let body = try guideFixture("guide.xmltv")
         GuideStubProtocol.register(host: "ac15.epg", body: body.prefix(body.count / 2), finish: false)
         await engine.refresh(sourceID: source.sourceID)
+        // Wait for the download file itself. `createFile` writes a temporary
+        // `<name>.sb-…` first and renames it, and a listing in between sees
+        // only the temporary file.
+        let allowed = ["download", "xml", "parse.xml"].map { "\(source.sourceID.uuidString).\($0)" }
         var names: [String] = []
         try await eventually {
             names = (try? FileManager.default.contentsOfDirectory(atPath: world.directory.path())) ?? []
-            return !names.isEmpty
+            return names.contains(allowed[0])
         }
-        let allowed = ["download", "xml", "parse.xml"].map { "\(source.sourceID.uuidString).\($0)" }
         #expect(names.allSatisfy(allowed.contains))
         await engine.remove(sourceID: source.sourceID)
         await engine.idle()
