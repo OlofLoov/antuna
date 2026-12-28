@@ -91,7 +91,9 @@ import Testing
         await harness.engine.play()
         #expect(await eventually { harness.engine.state == .playing })
         // Keyframes at 0, 10 and 20 seconds: every target lies past the keyframe the skip opens at.
-        for target in [3.0, 13.0, 23.0, 8.0] {
+        // The film ends at 24 seconds, and a skip made after the end does not play on.
+        // The skip near the end comes last and leaves three seconds of play.
+        for target in [3.0, 13.0, 8.0, 21.0] {
             let before = position.values.count
             try await harness.engine.seek(to: .seconds(target))
             let after = { position.values.dropFirst(before).filter { $0.duration != nil } }
